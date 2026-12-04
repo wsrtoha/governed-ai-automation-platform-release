@@ -1,0 +1,26 @@
+sequenceDiagram
+  participant C as Calling workflow
+  participant G as Approval Gate
+  participant T as Telegram (operator)
+  participant H as Callback Handler
+  participant A as Audit Sink
+  C->>G: action_type, payload, correlation_id
+  G->>G: Master Switch on? else BLOCKED_KILL_SWITCH
+  G->>G: Tier lookup (config unreadable -> BLOCKED_GATE_DOWN)
+  alt Tier 0
+    G->>A: approval.bypassed.tier_0
+    G-->>C: BYPASSED_TIER_0
+  else Tier 1
+    G->>G: SHA-256 payload hash, write PENDING row
+    G->>A: approval.requested
+    G->>T: Approve / Reject buttons
+    G->>G: Wait (timeout by business hours)
+    T->>H: button callback
+    H->>H: operator only, row still PENDING (else replay -> audited, ignored)
+    H->>G: resume with decision
+    G->>A: approval decision
+    G-->>C: APPROVED / REJECTED / TIMEOUT / OVERRIDE
+  else Tier 2+
+    G->>A: tier not implemented
+    G-->>C: BLOCKED_TIER_NOT_IMPLEMENTED
+  end

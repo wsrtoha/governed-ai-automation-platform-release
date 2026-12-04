@@ -1,0 +1,87 @@
+{
+  "id": "pf2f24f7d6069181",
+  "name": "P12 – Ping Intake v1.0.1 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "demo-ping-intake",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-40fdc02861a9",
+      "name": "Ping Webhook"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const wh=$('Ping Webhook').item.json;\nconst h=wh.headers||{};\nif(String(h['tailscale-user-login']||'')!=='user@example.com'){ return null; }\nconst b=wh.body||{};\nif(String(b.event||'')!=='system:ping'){ return null; }\nconst checks=(((b.payload||{}).health)||{}).checks||{};\nconst g=(k,d)=>{ const c=checks[k]; return c&&c.observedValue!==undefined?c.observedValue:d; };\n// v1.0.1: typed fields only. Upsert Status is parameterized ($1..$5) – app_version comes\n// from the phone payload and must never reach SQL text (Lesson #40).\nreturn { json:{\n  p_battery: parseInt(g('battery:level',-1))||-1,\n  p_charging: parseInt(g('battery:charging',0))>0,\n  p_conn_ok: parseInt(g('connection:status',0))===1,\n  p_transport: parseInt(g('connection:transport',0))||0,\n  p_version: String((((b.payload||{}).health)||{}).version||'')\n} };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-f30360e42cde",
+      "name": "Validate + Build Upsert"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO p12_ping_status (id, last_ping_at, battery_level, charging, connection_ok, transport, app_version) VALUES (1, now(), $1, $2, $3, $4, $5) ON CONFLICT (id) DO UPDATE SET last_ping_at=now(), battery_level=EXCLUDED.battery_level, charging=EXCLUDED.charging, connection_ok=EXCLUDED.connection_ok, transport=EXCLUDED.transport, app_version=EXCLUDED.app_version;",
+        "options": {
+          "queryReplacement": "={{ $json.p_battery }},{{ $json.p_charging }},{{ $json.p_conn_ok }},{{ $json.p_transport }},{{ $json.p_version }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        400,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-c22f4321d2d4",
+      "name": "Upsert Status",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Ping Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate + Build Upsert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate + Build Upsert": {
+      "main": [
+        [
+          {
+            "node": "Upsert Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

@@ -1,0 +1,13 @@
+flowchart TB
+  L[Supervision loop - every 5 min] --> Q{WSL distribution running?}
+  Q -- yes --> L
+  Q -- no --> S[Sanctioned start script]
+  S --> M1[Mount data and stack virtual disks]
+  M1 --> M2[mount -a]
+  M2 --> DK[Start Docker - systemd requires both mounts]
+  DK --> C[Containers restart: unless-stopped]
+  C --> K[Keepalive holds the VM]
+  K --> B[Beacon resumes - hourly]
+  B --> W[Cloud watchdog sends a recovery notice]
+  R[Daily early-morning recycle - bounds relay uptime] --> Q
+  BK[Nightly backup: DB dump, media, config - local and encrypted cloud] -. before .-> R

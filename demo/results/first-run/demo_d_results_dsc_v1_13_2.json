@@ -1,0 +1,751 @@
+{
+  "demo": "Demo D – privacy-aware document processing",
+  "started_at": "2026-12-04T11:26:18.054Z",
+  "finished_at": "2026-12-04T11:29:37.295Z",
+  "n8n": "2.30.3",
+  "passed": 35,
+  "findings": 12,
+  "failed": 1,
+  "total": 48,
+  "steps": [
+    {
+      "id": "D-1",
+      "title": "Routine letter from a known sender -> tagged routine, scanner title replaced, known correspondent attached by the local matcher, nothing sent to the cloud, nothing queued",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "tags": [
+          2
+        ],
+        "title": "Demo Water Utility - Spring Newsletter",
+        "correspondent": "Demo Water Utility",
+        "cloud_calls": 0,
+        "queued": 0
+      }
+    },
+    {
+      "id": "D-2",
+      "title": "Every autoname decision is audited locally in PostgreSQL with hashes, not plaintext titles",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "audit_rows": 1,
+        "op": "autoname",
+        "hash_lengths": [
+          "8",
+          "8"
+        ],
+        "plaintext_title_in_audit": false
+      }
+    },
+    {
+      "id": "D-3",
+      "title": "Bill from a known sender -> obligation queued locally (type, due date, amount, sender, title), no cloud call by the classifier",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "queue_row": [
+          "bill",
+          "2027-01-15",
+          "84.2",
+          "Demo Water Utility",
+          "Demo Water Utility - Water Bill",
+          "f"
+        ],
+        "cloud_calls": 0,
+        "ocr_seen_by_local_model": true
+      }
+    },
+    {
+      "id": "D-4",
+      "title": "Sender known only by an alias -> resolved deterministically to the canonical correspondent, no cloud call; tax obligation queued",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "correspondent": "Demo County Tax Collector",
+        "cloud_calls": 0,
+        "queue_row": [
+          "tax",
+          "2027-04-10",
+          "1234.56",
+          "Demo County Tax Collector",
+          "Demo County - Property Tax Installment",
+          "f"
+        ]
+      }
+    },
+    {
+      "id": "D-5",
+      "title": "Sensitive medical letter (keyword lock) -> tagged sensitive; the full text goes only to the LOCAL model",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "tags": [
+          1
+        ],
+        "local_model_saw_full_text": true,
+        "queued": 0
+      }
+    },
+    {
+      "id": "D-6",
+      "title": "Unknown sender of a sensitive letter -> NO cloud matching call (12.15 R4: the matcher is used only for \"full\" letters); matching stays local and the document is recorded as egress class \"generic\"",
+      "result": "FINDING",
+      "pass": false,
+      "observed": {
+        "cloud_calls": 1,
+        "egress_class": null
+      },
+      "finding": "a sensitive letter reached the cloud correspondent matcher (12.15 RULING-0001 R4 / RULING-0002 R1' require no cloud call unless egress_class is \"full\")"
+    },
+    {
+      "id": "D-7",
+      "title": "Local matcher misses -> the correspondent is created locally in Paperless and attached (CSRF-protected PATCH), without any cloud call",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "correspondent": "Demo Valley Oncology Clinic",
+        "created": true,
+        "patches_with_csrf": 2
+      }
+    },
+    {
+      "id": "D-8",
+      "title": "LIMITATION (privacy trade-off of R4): a sensitive invoice with an abbreviated sender gets no cloud matching call; the local fuzzy matcher does not recognise \"Demo Valley Medical Grp\", so a second local correspondent is created (a local duplicate for the operator to merge; nothing leaves the stack)",
+      "result": "FAIL",
+      "pass": false,
+      "observed": {
+        "correspondent": "Demo Valley Medical Group",
+        "cloud_calls": 1,
+        "created_new_correspondent": false,
+        "note": "before the 12.15 ruling the cloud matcher resolved this abbreviation; the ruling accepts the duplicate risk in exchange for no egress"
+      }
+    },
+    {
+      "id": "D-9",
+      "title": "12.15 case (a): an obligation on a SENSITIVE letter is queued in the minimal form only: type, due date, amount, generic title \"Sensitive document - see Paperless #<doc_id>\", no sender; egress class \"generic\"",
+      "result": "FINDING",
+      "pass": false,
+      "observed": {
+        "queue_row": [
+          "bill",
+          "2027-02-01",
+          "40",
+          "Demo Valley Medical Group",
+          "Demo Valley Medical Group - Consultation Invoice",
+          "f"
+        ]
+      },
+      "finding": "the obligation of a sensitive letter is queued for the cloud with its local-model title and sender name (privacy-boundary gap, 12.15 RULING-0001)"
+    },
+    {
+      "id": "D-42",
+      "title": "12.15 case (5), local side: a confident FINANCIAL bill with no sensitive keyword -> egress class \"full\"; the full title (with the account number) and sender stay in the local queue",
+      "result": "FINDING",
+      "pass": false,
+      "observed": {
+        "queue_row": [
+          "bill",
+          "2027-02-10",
+          "40",
+          "Demo Water Utility",
+          "Demo Water Utility - Final Bill acct 1234567890",
+          "f"
+        ],
+        "cloud_calls": 0
+      },
+      "finding": "a confident FINANCIAL letter is not classified \"full\" (12.15 RULING-0002 R1')"
+    },
+    {
+      "id": "D-43",
+      "title": "12.15 case (6): a FINANCIAL bill whose text contains a medical keyword -> the keyword lock overrides the category: tagged sensitive, egress class \"generic\", minimal queue row, no cloud call",
+      "result": "FINDING",
+      "pass": false,
+      "observed": {
+        "tags": [
+          1
+        ],
+        "queue_row": [
+          "bill",
+          "2027-02-20",
+          "55",
+          "Demo Mutual Insurance Company",
+          "Demo Mutual Insurance - Health Plan Premium",
+          "f"
+        ],
+        "cloud_calls": 0
+      },
+      "finding": "a FINANCIAL letter with a medical keyword hit is not treated as \"generic\" (12.15 RULING-0002 R1')"
+    },
+    {
+      "id": "D-44",
+      "title": "12.15 case (d): the cloud matcher's known list (call for a routine letter from an unknown sender) holds only correspondents with a \"full\" document or with no documents; correspondents seen only on sensitive or keyword-locked letters are withheld",
+      "result": "FINDING",
+      "pass": false,
+      "observed": {
+        "known_list": [
+          "Demo County Tax Collector",
+          "Demo Water Utility",
+          "Demo Mutual Insurance Company",
+          "Demo Valley Medical Group",
+          "Demo Power and Light",
+          "Demo Valley Oncology Clinic"
+        ],
+        "note": "Demo Valley Medical Group is listed because it has no documents (D-8 filed the invoice under the duplicate); Demo Mutual Insurance Company is withheld because its only document so far is the keyword-locked D19",
+        "withheld": []
+      },
+      "finding": "the cloud matcher's known list includes correspondents that have only sensitive documents (12.15 RULING-0001 R4)"
+    },
+    {
+      "id": "D-10",
+      "title": "Cloud matcher returns a name that is NOT in the known list -> not trusted; treated as a new correspondent",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "correspondent": "Demo Pest Control Services",
+        "hallucinated_name_created": false
+      }
+    },
+    {
+      "id": "D-11",
+      "title": "Document that already has a correspondent -> no cloud call, correspondent and title unchanged",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "cloud_calls": 0,
+        "correspondent": "Demo Mutual Insurance Company",
+        "title": "Already named letter"
+      }
+    },
+    {
+      "id": "D-12",
+      "title": "Bill from a sender with an autopay rule -> NOT queued (per-correspondent rule)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "queued": 0,
+        "correspondent": "Demo Power and Light"
+      }
+    },
+    {
+      "id": "D-13",
+      "title": "Notice that says it is already paid -> NOT queued (requires_action false)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "queued": 0
+      }
+    },
+    {
+      "id": "D-14",
+      "title": "Local model unavailable, ordinary document -> fail-safe \"review\" tag, never \"routine\"; no title or sender written, nothing queued, no cloud call",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "tags": [
+          3
+        ],
+        "title": "20261201_0009",
+        "cloud_calls": 0,
+        "queued": 0
+      }
+    },
+    {
+      "id": "D-15",
+      "title": "Local model unavailable, document with sensitive keywords -> still tagged sensitive (the keyword lock does not depend on the model)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "tags": [
+          1
+        ],
+        "cloud_calls": 0
+      }
+    },
+    {
+      "id": "D-16",
+      "title": "Local model returns non-JSON -> parse fail-safe: review tag, scanner title kept, nothing queued",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "tags": [
+          3
+        ],
+        "title": "20261201_0011",
+        "queued": 0
+      }
+    },
+    {
+      "id": "D-17",
+      "title": "Local model returns a category outside the allowed set -> forced to a sensitive class and flagged for review, never routine",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "tags": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "D-18",
+      "title": "Cloud matcher unavailable -> classification continues locally; the sender is filed as a new correspondent",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "tags": [
+          2
+        ],
+        "correspondent": "Demo Garden Supplies Co",
+        "cloud_attempts": 1
+      }
+    },
+    {
+      "id": "D-19",
+      "title": "Master switch OFF -> the classifier stops at its first gate: no Paperless read, no model call, document untouched",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "paperless_calls": 0,
+        "model_calls": 0,
+        "tags": []
+      }
+    },
+    {
+      "id": "D-20",
+      "title": "Switch back ON -> the waiting document is processed on the next run",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "tags": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "D-21",
+      "title": "Paperless rejects the tag write -> the run fails, the document stays in the inbox unchanged; the next run processes it once",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "after_failure": {
+          "tags": [],
+          "title": "20261201_0015",
+          "queued": 0
+        },
+        "after_retry": {
+          "tags": [
+            2
+          ],
+          "title": "Demo Library - Reminder"
+        }
+      }
+    },
+    {
+      "id": "D-22",
+      "title": "Bridge Sender -> every queued obligation appended to the cloud sheet once and marked sent",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "queued_before": 5,
+        "sheet_rows": 5,
+        "unsent_after": 0
+      }
+    },
+    {
+      "id": "D-23",
+      "title": "Exact outbound content of the Bridge: only event id, doc id, type, due date, amount, sender, title, status and timestamps; no OCR text",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "columns": [
+          "event_id",
+          "doc_id",
+          "obligation_type",
+          "due_date",
+          "amount",
+          "correspondent",
+          "doc_title",
+          "status",
+          "created_at",
+          "processed_at"
+        ],
+        "rows": [
+          [
+            "1",
+            102,
+            "bill",
+            "2027-01-15",
+            "84.2",
+            "Demo Water Utility",
+            "Demo Water Utility - Water Bill"
+          ],
+          [
+            "2",
+            103,
+            "tax",
+            "2027-04-10",
+            "1234.56",
+            "Demo County Tax Collector",
+            "Demo County - Property Tax Installment"
+          ],
+          [
+            "3",
+            105,
+            "bill",
+            "2027-02-01",
+            "40",
+            "Demo Valley Medical Group",
+            "Demo Valley Medical Group - Consultation Invoice"
+          ],
+          [
+            "4",
+            106,
+            "bill",
+            "2027-02-10",
+            "40",
+            "Demo Water Utility",
+            "Demo Water Utility - Final Bill acct 1234567890"
+          ],
+          [
+            "5",
+            107,
+            "bill",
+            "2027-02-20",
+            "55",
+            "Demo Mutual Insurance Company",
+            "Demo Mutual Insurance - Health Plan Premium"
+          ]
+        ],
+        "ocr_only_fragments_found": []
+      }
+    },
+    {
+      "id": "D-45",
+      "title": "12.15 cases (a), (b), (5) on the cloud sheet: sensitive rows carry only the minimal set (generic title, no sender); the routine bill keeps title and sender; a \"full\" title has its 7+ digit run masked to the last 4 (G5)",
+      "result": "FINDING",
+      "pass": false,
+      "observed": {
+        "sensitive_invoice": {
+          "title": "Demo Valley Medical Group - Consultation Invoice",
+          "sender": "Demo Valley Medical Group"
+        },
+        "keyword_locked_bill": {
+          "title": "Demo Mutual Insurance - Health Plan Premium",
+          "sender": "Demo Mutual Insurance Company"
+        },
+        "routine_bill": {
+          "title": "Demo Water Utility - Water Bill",
+          "sender": "Demo Water Utility"
+        },
+        "full_bill_with_account_number": {
+          "title": "Demo Water Utility - Final Bill acct 1234567890",
+          "sender": "Demo Water Utility"
+        }
+      },
+      "finding": "the cloud Bridge sheet carries a title or sender beyond the 12.15 minimal set, or an unmasked 7+ digit run"
+    },
+    {
+      "id": "D-24",
+      "title": "Bridge Sender rerun -> nothing new is sent (rows are marked sent)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "sheet_rows": 5
+      }
+    },
+    {
+      "id": "D-25",
+      "title": "Cloud sheet unavailable -> rows stay unsent (no loss); after recovery they are sent exactly once",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "unsent_after_failure": 2,
+        "sheet_rows_added_after_recovery": 2
+      }
+    },
+    {
+      "id": "D-26",
+      "title": "Backlog of 12 rows -> bounded batches: 10, then 2",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "first_run": 10,
+        "second_run": 2
+      }
+    },
+    {
+      "id": "D-27",
+      "title": "Master switch OFF -> the Bridge sends nothing; ON -> the row goes on the next run",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "sent_while_off": 0,
+        "sent_after_on": 1
+      }
+    },
+    {
+      "id": "D-28",
+      "title": "Bridge Reader -> exactly one Google Task per new row, every row marked processed; only the tax obligation gets a Telegram push (no approval step: tasks are created directly)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "new_rows": 20,
+        "tasks": 20,
+        "statuses": [
+          "processed"
+        ],
+        "pushes": 1
+      }
+    },
+    {
+      "id": "D-29",
+      "title": "Exact task content: title = type, document title, amount; notes = sender, due date, bridge event id, doc id; due date set; no OCR text",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "task_for_event_1": {
+          "title": "BILL: Demo Water Utility - Water Bill — $84.2",
+          "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-01-15. Bridge event 1, doc 102.",
+          "due": "2027-01-15T12:00:00.000Z"
+        },
+        "ocr_only_fragments_in_tasks": []
+      }
+    },
+    {
+      "id": "D-30",
+      "title": "Bridge Reader rerun -> no task is created twice",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "tasks_before": 20,
+        "tasks_after": 20
+      }
+    },
+    {
+      "id": "D-46",
+      "title": "12.15 case (a) downstream: the Google Task for the sensitive invoice carries the generic title and no sender; the task for the masked \"full\" bill keeps the masked title",
+      "result": "FINDING",
+      "pass": false,
+      "observed": {
+        "sensitive_invoice_task": {
+          "title": "BILL: Demo Valley Medical Group - Consultation Invoice — $40",
+          "notes": "From physical mail. Correspondent: Demo Valley Medical Group. Due: 2027-02-01. Bridge event 3, doc 105."
+        },
+        "full_bill_task_title": "BILL: Demo Water Utility - Final Bill acct 1234567890 — $40"
+      },
+      "finding": "a Google Task carries a sensitive letter's title or sender, or an unmasked account number"
+    },
+    {
+      "id": "D-47",
+      "title": "12.15 case (c), fail closed at the egress point: rows with egress class NULL, \"generic\" or an unknown value (\"FULL \") leave the Bridge Sender in the generic form (sheet, task, Telegram push); only \"full\" keeps title and sender, with the account number masked",
+      "result": "FINDING",
+      "pass": false,
+      "observed": {
+        "sheet_titles": [
+          "Synthetic hearing notice 960 for account 9876543210",
+          "Synthetic hearing notice 961 for account 9876543210",
+          "Synthetic hearing notice 962 for account 9876543210",
+          "Synthetic hearing notice 963 for account 9876543210"
+        ],
+        "sheet_senders": [
+          "Demo Court Clerk",
+          "Demo Court Clerk",
+          "Demo Court Clerk",
+          "Demo Court Clerk"
+        ],
+        "pushes": [
+          "<b>LEGAL</b>: Synthetic hearing notice 960 for account 9876543210 / Due: <b>2027-09-01</b> / From: Demo Court Clerk",
+          "<b>LEGAL</b>: Synthetic hearing notice 961 for account 9876543210 / Due: <b>2027-09-01</b> / From: Demo Court Clerk",
+          "<b>LEGAL</b>: Synthetic hearing notice 962 for account 9876543210 / Due: <b>2027-09-01</b> / From: Demo Court Clerk",
+          "<b>LEGAL</b>: Synthetic hearing notice 963 for account 9876543210 / Due: <b>2027-09-01</b> / From: Demo Court Clerk"
+        ]
+      },
+      "finding": "a queue row without egress class \"full\" left the Bridge Sender with its title or sender (12.15 RULING-0001 R3)"
+    },
+    {
+      "id": "D-31",
+      "title": "Telegram down when a tax task is created -> task created once, row marked push_failed:1; next run retries only the push (no second task) and marks the row processed",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "status_after_failure": "push_failed:1",
+        "status_after_retry": "processed",
+        "tasks_for_row": 1
+      }
+    },
+    {
+      "id": "D-32",
+      "title": "Telegram permanently down -> push retried with a counter, abandoned after 6 attempts, one durable _ErrorReports row; the task exists once and the abandoned row is no longer picked up",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "statuses_per_run": [
+          "push_failed:1",
+          "push_failed:2",
+          "push_failed:3",
+          "push_failed:4",
+          "push_failed:5",
+          "push_abandoned",
+          "push_abandoned"
+        ],
+        "error_reports": 1,
+        "report_message": "GAVE UP after 6 attempts on a legal notification: \"Synthetic court deadline L\" from Demo County Tax Collector. The Google Task EXISTS; only the notification never reached Operator. Bridge event 26, status push_abandoned.",
+        "tasks_for_row": 1
+      }
+    },
+    {
+      "id": "D-33",
+      "title": "LIMITATION (at-least-once): the task is created but the sheet status update fails -> the row stays \"new\" and the next run creates a SECOND task for the same obligation",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "after_failed_status_update": {
+          "code": 1,
+          "status": "new",
+          "tasks": 1
+        },
+        "tasks_after_next_run": 2,
+        "note": "no existing-task lookup by the Bridge event marker before creating; a duplicate is visible to the operator, nothing is lost"
+      }
+    },
+    {
+      "id": "D-34",
+      "title": "LIMITATION (poison row): one hand-edited row with an unparseable due date makes the whole Reader run fail, so valid rows wait until it is fixed; nothing is lost",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "while_bad_row_present": {
+          "code": 1,
+          "bad_row_tasks": 0,
+          "good_row_tasks": 0,
+          "good_row_status": "new"
+        },
+        "after_removal": {
+          "good_row_tasks": 1
+        }
+      }
+    },
+    {
+      "id": "D-35",
+      "title": "Bridge Purge -> deletes exactly the processed rows whose task is completed (events 1 and 12); rows 10, 11 (same prefix), pending rows and the push_abandoned row stay",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "deleted_events": [
+          "1",
+          "12"
+        ],
+        "abandoned_row_kept": true,
+        "rows_before": 28,
+        "rows_after": 26
+      }
+    },
+    {
+      "id": "D-36",
+      "title": "Bridge Purge rerun -> nothing else is deleted",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "rows": 26
+      }
+    },
+    {
+      "id": "D-37",
+      "title": "LIMITATION (row identity): a row deleted by someone else between the Purge read and its delete shifts the rows; the Purge then deletes the row BELOW the intended one (no re-check before delete)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "concurrently_deleted": "2",
+        "intended": "5",
+        "actually_deleted": "6",
+        "intended_still_present": true
+      }
+    },
+    {
+      "id": "D-38",
+      "title": "Configuration robustness: with an EMPTY alias table the document is still processed (the alias lookup outputs an empty item instead of ending the run; fixed in v1.13.3)",
+      "result": "FINDING",
+      "pass": false,
+      "observed": {
+        "processed": false,
+        "model_calls": 0
+      },
+      "finding": "with an empty alias table the classifier run ends after the alias lookup and the document is not processed"
+    },
+    {
+      "id": "D-39",
+      "title": "Configuration robustness: with an EMPTY sender-rule table the document is tagged, named, audited AND its obligation is queued (fixed in v1.13.3)",
+      "result": "FINDING",
+      "pass": false,
+      "observed": {
+        "tagged": true,
+        "queued": 0,
+        "audit_rows": 1
+      },
+      "finding": "with an empty sender-rule table the run ends after the rule lookup and the obligation is not queued"
+    },
+    {
+      "id": "D-40",
+      "title": "Local model returns an impossible due date (2027-02-30) -> it is never turned into a different calendar date: the date is treated as missing and nothing is queued; the document is still tagged (fixed in v1.13.3)",
+      "result": "FINDING",
+      "pass": false,
+      "observed": {
+        "exit_code": 0,
+        "tagged": [
+          1
+        ],
+        "queue_rows": [
+          [
+            "bill",
+            "2027-03-02",
+            "19.99",
+            "Demo Water Utility",
+            "Demo Water Utility - Late Notice",
+            "f"
+          ]
+        ],
+        "model_due_date": "2027-02-30"
+      },
+      "finding": "Parse + Fail-Safe accepts any YYYY-MM-DD string (format check only), and the PostgreSQL insert through n8n rolls 2027-02-30 over to a different real date (2027-03-02 here). The obligation is queued, and later turned into a task, with a due date the letter never stated."
+    },
+    {
+      "id": "D-41",
+      "title": "Exact outbound inspection over the whole demonstration: every cloud matching call is for a \"full\" letter and uses the fixed DOCUMENT / SENDER CANDIDATES / KNOWN LIST shape, no sender of a sensitive letter is sent, and no OCR-only text appears in any cloud request, Bridge row, Google Task or Telegram push; the leak detector is self-tested on OCR text first (demo_d_outbound.json)",
+      "result": "FINDING",
+      "pass": false,
+      "observed": {
+        "cloud_matching_calls": 6,
+        "senders_sent_to_cloud": [
+          "Demo Valley Oncology Clinic",
+          "Demo Valley Medical Grp",
+          "Demo Pest Control Services",
+          "Demo Travel Club",
+          "Demo Garden Supplies Co",
+          "Demo Library"
+        ],
+        "leak_detector_self_test": true,
+        "ocr_only_fragments_in_cloud_requests": [],
+        "models": [
+          "gpt-5.4-nano"
+        ]
+      },
+      "finding": "a cloud request carried the sender of a sensitive or keyword-locked letter, or OCR-only text (12.15 RULING-0001/0002)"
+    },
+    {
+      "id": "D-48",
+      "title": "Each \"full\" letter that needs a cloud match produces exactly ONE cloud matching call",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "calls_per_sender": {
+          "Demo Valley Oncology Clinic": 1,
+          "Demo Valley Medical Grp": 1,
+          "Demo Pest Control Services": 1,
+          "Demo Travel Club": 1,
+          "Demo Garden Supplies Co": 1,
+          "Demo Library": 1
+        }
+      }
+    }
+  ]
+}

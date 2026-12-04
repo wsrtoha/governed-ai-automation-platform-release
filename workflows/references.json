@@ -1,0 +1,57 @@
+{
+  "note": "Every Execute Workflow reference in workflows/. Included targets point at the export id of the file in this repository; excluded targets use an EXCLUDED- alias and are not part of the repository. Production workflow ids are never stored here.",
+  "references": [
+    {
+      "source_file": "workflows/human-approval/P12_Master_Switch_Control_v4_4.sanitized.json",
+      "source_workflow": "P12 - Master Switch Control v4.4 (kill-switch toggle audits are durable when the sink is down) [SANITIZED]",
+      "node": "Execute Audit Chain Verify",
+      "target": "pf2b6de666b1fac9",
+      "included": true,
+      "target_file": "workflows/audit-governance/P12_Audit_Chain_Verify_v2_1_9.sanitized.json",
+      "target_workflow": "P12 – Audit Chain Verify v2.1.9 [SANITIZED]"
+    },
+    {
+      "source_file": "workflows/human-approval/P12_Master_Switch_Control_v4_4.sanitized.json",
+      "source_workflow": "P12 - Master Switch Control v4.4 (kill-switch toggle audits are durable when the sink is down) [SANITIZED]",
+      "node": "Dispatch to Callback Handler",
+      "target": "pf2969a66449e9b2",
+      "included": true,
+      "target_file": "workflows/human-approval/P12_Approval_Callback_Handler_v2_5_7.sanitized.json",
+      "target_workflow": "P12 – Approval Callback Handler v2.5.7 [SANITIZED]"
+    },
+    {
+      "source_file": "workflows/human-approval/P12_Master_Switch_Control_v4_4.sanitized.json",
+      "source_workflow": "P12 - Master Switch Control v4.4 (kill-switch toggle audits are durable when the sink is down) [SANITIZED]",
+      "node": "Dispatch to Task Handler",
+      "target": "EXCLUDED-task-command-handler",
+      "included": false,
+      "description": "Operator command handler for task actions from Telegram; not part of this repository"
+    },
+    {
+      "source_file": "workflows/human-approval/P12_Master_Switch_Control_v4_4.sanitized.json",
+      "source_workflow": "P12 - Master Switch Control v4.4 (kill-switch toggle audits are durable when the sink is down) [SANITIZED]",
+      "node": "Dispatch to Done Handler",
+      "target": "pf3a57ab8e0c6b0a",
+      "included": true,
+      "target_file": "workflows/human-approval/P12_FollowUp_Done_Callback_Handler_v1_5.sanitized.json",
+      "target_workflow": "P12 – FollowUp Done Callback Handler v1.5 [SANITIZED]"
+    },
+    {
+      "source_file": "workflows/integration-sync/P12_Task_Sync_v1_9_16.sanitized.json",
+      "source_workflow": "P12 – Task Sync v1.9.16 [SANITIZED]",
+      "node": "Call Approval Gate",
+      "target": "pfbac0f5e9aec1a4",
+      "included": true,
+      "target_file": "workflows/human-approval/P12_Approval_Gate_v2_0_14.sanitized.json",
+      "target_workflow": "P12 - Approval Gate v2.0.14 [SANITIZED]"
+    },
+    {
+      "source_file": "workflows/integration-sync/P12_Task_Sync_v1_9_16.sanitized.json",
+      "source_workflow": "P12 – Task Sync v1.9.16 [SANITIZED]",
+      "node": "Call Display Builder",
+      "target": "EXCLUDED-approval-display-builder",
+      "included": false,
+      "description": "Utility sub-workflow that formats the Telegram approval card; not part of this repository"
+    }
+  ]
+}

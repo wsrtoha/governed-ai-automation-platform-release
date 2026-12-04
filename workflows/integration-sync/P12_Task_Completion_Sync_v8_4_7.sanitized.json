@@ -1,0 +1,1241 @@
+{
+  "id": "pfe8276c68f65dac",
+  "name": "P12 – Task Completion Sync v8.4.7 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 40 8-22/2 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1648,
+        368
+      ],
+      "id": "00000000-0000-4000-8000-e8792814798e",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "_Config",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "key",
+              "lookupValue": "MASTER_SWITCH"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1424,
+        368
+      ],
+      "id": "00000000-0000-4000-8000-be7ec513d40d",
+      "name": "Read Master Switch",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ms-cond-tcs",
+              "leftValue": "={{ $json.value }}",
+              "rightValue": "ON",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1200,
+        368
+      ],
+      "id": "00000000-0000-4000-8000-3e5dfadbe536",
+      "name": "Is Switch ON?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"{{ $workflow.name }}\",\n  \"event_type\": \"workflow.halted_by_master_switch\",\n  \"severity\": \"warn\",\n  \"actor\": \"system\",\n  \"result\": \"BLOCKED\",\n  \"entity_type\": \"workflow_run\",\n  \"metadata\": {\"switch_value\": \"{{ $('Read Master Switch').item.json.value || 'unreachable' }}\"},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -976,
+        592
+      ],
+      "id": "00000000-0000-4000-8000-b847695d711e",
+      "name": "Audit Halt",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "task": "<OPAQUE_ID>",
+        "returnAll": true,
+        "additionalFields": {
+          "showCompleted": true,
+          "showDeleted": true,
+          "showHidden": true
+        }
+      },
+      "type": "n8n-nodes-base.googleTasks",
+      "typeVersion": 1,
+      "position": [
+        -1008,
+        304
+      ],
+      "id": "00000000-0000-4000-8000-9acf7ac4555c",
+      "name": "Get many tasks",
+      "credentials": {
+        "googleTasksOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "googleTasksOAuth2Api (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// v8.4: Orphan emission idempotency (12.02 PERMITTED + 12.15 APPROVED, 6 conditions)\n// v8.4.6: $input is now Read MAQ Keys (column A only); _OrphanAudited via explicit ref.\n// appendOrUpdate RESURRECTS archived rows: a MessageId absent from MAQ is APPENDED as a\n// 5-field ghost, which the archiver then re-archives - a duplicate every cycle. Verified\n// live 2026-07-30 on one message id. Fix: emit a sync row ONLY if its MessageId is\n// still present in MAQ.\n// FAIL-OPEN: if _OrphanAudited unreadable/empty -> auditedSet empty -> all orphans re-emit.\nconst CUTOFF_TIMESTAMP = '2026-05-18T03:30:00Z';\nconst allTasks = $('Get many tasks').all();\n\n// auditedSet = taskIds with an UNRESOLVED audit row (resolved_at blank)\nconst auditedSet = new Set();\ntry {\n  for (const item of $('Read OrphanAudited').all()) {\n    if (!item || !item.json) continue;\n    const tid = String(item.json.taskId || item.json.TaskId || '').trim();\n    const resolvedAt = String(item.json.resolved_at || item.json.ResolvedAt || '').trim();\n    if (tid && resolvedAt === '') auditedSet.add(tid);\n  }\n} catch (e) { /* FAIL-OPEN: empty set -> re-emit all */ }\n\nconst messageIdMap = {};\nconst orphans = [];\n\nfor (const item of allTasks) {\n  if (!item || !item.json) continue;\n  const task = item.json;\n  const taskId = task.id || 'unknown';\n  const notes = task.notes || '';\n  const status = task.status || '';\n  const isDeleted = task.deleted === true;\n  const completedAt = task.completed || task.updated || '';\n\n  let messageId = null;\n  try {\n    let match = notes.match(/MessageId:\\s*([a-f0-9]+)/i);\n    if (!match) match = notes.match(/#(?:inbox|all)\\/([a-f0-9]{8,})/i);\n    if (match && match[1]) messageId = match[1].toLowerCase();\n  } catch (e) {\n    orphans.push({ taskId, title: task.title || '', reason: 'parse_error', error: e.message, status: '' });\n    continue;\n  }\n\n  if (!messageId) {\n    if (!isDeleted && (status === 'needsAction' || status === 'completed')) {\n      orphans.push({ taskId, title: task.title || '', reason: 'missing_message_id', error: '', status: isDeleted ? 'deleted' : status });\n    }\n    continue;\n  }\n\n  if (!messageIdMap[messageId]) messageIdMap[messageId] = { hasActive: false, terminalTasks: [] };\n  if (isDeleted) {\n    if (completedAt && completedAt < CUTOFF_TIMESTAMP) continue;\n    messageIdMap[messageId].terminalTasks.push({ taskId, title: task.title || '', completedAt, terminalType: 'deleted' });\n  } else if (status === 'needsAction') {\n    messageIdMap[messageId].hasActive = true;\n  } else if (status === 'completed') {\n    if (completedAt && completedAt < CUTOFF_TIMESTAMP) continue;\n    messageIdMap[messageId].terminalTasks.push({ taskId, title: task.title || '', completedAt, terminalType: 'completed' });\n  }\n}\n\nconst result = [];\nfor (const [messageId, info] of Object.entries(messageIdMap)) {\n  if (info.hasActive) continue;\n  if (info.terminalTasks.length === 0) continue;\n  const mostRecent = info.terminalTasks.sort((a,b)=>(b.completedAt||'').localeCompare(a.completedAt||''))[0];\n  result.push({ json: { taskId: mostRecent.taskId, title: mostRecent.title, completedAt: mostRecent.completedAt, messageId, terminalType: mostRecent.terminalType } });\n}\n\n// --- update-only guard (v8.4.6) ----------------------------------------------\nconst maqKeys = new Set();\nfor (const item of $input.all()) {\n  if (!item || !item.json) continue;\n  const k = String(item.json.MessageId || item.json.messageId || '').trim().toLowerCase();\n  if (k) maqKeys.add(k);\n}\nif (maqKeys.size === 0) {\n  throw new Error('Read MAQ Keys returned no MessageId values - refusing to write. MAQ empty or column A misread.');\n}\nconst live = result.filter(r => maqKeys.has(String(r.json.messageId).toLowerCase()));\nif (result.length > 0 && live.length === 0) {\n  throw new Error('None of ' + result.length + ' terminal tasks matched any of ' + maqKeys.size + ' MAQ rows - MessageId format or key read is broken.');\n}\nconsole.log('[TCS v8.4.6] terminal=' + result.length + ' matched=' + live.length + ' skipped_archived=' + (result.length - live.length));\n\nconst currentOrphanIds = new Set(orphans.map(o => o.taskId));\nconst orphansNew = orphans.filter(o => !auditedSet.has(o.taskId));   // emit these\nconst resolvedIds = [...auditedSet].filter(tid => !currentOrphanIds.has(tid)); // mark resolved\n\nconst out = [];\nfor (const r of live) out.push(r);\nconst nowIso = new Date().toISOString();\nfor (const o of orphansNew) {\n  out.push({ json: { _orphan: true, _orphan_action: 'emit', taskId: o.taskId, title: o.title, reason: o.reason, error: o.error || '', status: o.status || '', first_emitted_at: nowIso, resolved_at: '' } });\n}\nfor (const tid of resolvedIds) {\n  out.push({ json: { _orphan: true, _orphan_action: 'resolve', taskId: tid, title: '', reason: '', error: '', status: '', first_emitted_at: '', resolved_at: nowIso } });\n}\nreturn out;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -592,
+        304
+      ],
+      "id": "00000000-0000-4000-8000-f67ac9dbfec9",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "MessageId": "={{ $json.messageId }}",
+            "Done?": "Yes",
+            "Done At": "={{ ($json.terminalType === 'deleted' ? '[DEL] ' : '') + ($json.completedAt ? DateTime.fromISO($json.completedAt).setZone('America/Los_Angeles').toFormat('dd-MM-yy HH-mm') : '') }}",
+            "LastUpdated": "={{ DateTime.now().setZone('America/Los_Angeles').toFormat('dd-MM-yy HH-mm') }}",
+            "ReminderSent?": "final"
+          },
+          "matchingColumns": [
+            "MessageId"
+          ],
+          "schema": [
+            {
+              "id": "MessageId",
+              "displayName": "MessageId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "From",
+              "displayName": "From",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Priority",
+              "displayName": "Priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ActionNeeded",
+              "displayName": "ActionNeeded",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Bucket",
+              "displayName": "Bucket",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "DraftNeeded",
+              "displayName": "DraftNeeded",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "FollowUpDate",
+              "displayName": "FollowUpDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Done?",
+              "displayName": "Done?",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Done At",
+              "displayName": "Done At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LastUpdated",
+              "displayName": "LastUpdated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "TaskCreated?",
+              "displayName": "TaskCreated?",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "GoogleTaskId",
+              "displayName": "GoogleTaskId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CreateTask?",
+              "displayName": "CreateTask?",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ThreadId",
+              "displayName": "ThreadId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "QueueDecision",
+              "displayName": "QueueDecision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "WhoMovesNext",
+              "displayName": "WhoMovesNext",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AuditVerdict",
+              "displayName": "AuditVerdict",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AuditReasoning",
+              "displayName": "AuditReasoning",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AuditConfidence",
+              "displayName": "AuditConfidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AuditFailureMode",
+              "displayName": "AuditFailureMode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AuditModelVersion",
+              "displayName": "AuditModelVersion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AuditTimestamp",
+              "displayName": "AuditTimestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approval_requested_at",
+              "displayName": "approval_requested_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "DoneAt_parsed",
+              "displayName": "DoneAt_parsed",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_generation_state",
+              "displayName": "draft_generation_state",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_subject_proposed",
+              "displayName": "draft_subject_proposed",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_body_proposed",
+              "displayName": "draft_body_proposed",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_subject_sent",
+              "displayName": "draft_subject_sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_body_sent",
+              "displayName": "draft_body_sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_recipient_full",
+              "displayName": "draft_recipient_full",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_inbound_thread_ref",
+              "displayName": "draft_inbound_thread_ref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_legal_content_flag",
+              "displayName": "draft_legal_content_flag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_generation_confidence",
+              "displayName": "draft_generation_confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_content_class",
+              "displayName": "draft_content_class",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_edit_delta_hash",
+              "displayName": "draft_edit_delta_hash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_edit_character_count_delta",
+              "displayName": "draft_edit_character_count_delta",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_send_at",
+              "displayName": "draft_send_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_approval_requested_at",
+              "displayName": "draft_approval_requested_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_mode",
+              "displayName": "draft_mode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_recipients_list",
+              "displayName": "draft_recipients_list",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_revision_count",
+              "displayName": "draft_revision_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ReminderSent?",
+              "displayName": "ReminderSent?",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LastReminderAt",
+              "displayName": "LastReminderAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "EscalationFlag?",
+              "displayName": "EscalationFlag?",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -160,
+        496
+      ],
+      "id": "00000000-0000-4000-8000-e3ca3da0812e",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-8e968d1ba7ee",
+              "leftValue": "={{ $json._orphan }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -384,
+        304
+      ],
+      "id": "00000000-0000-4000-8000-a3bcc05f7dac",
+      "name": "Split: Orphan or Sync"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"{{ $workflow.name }}\",\n  \"event_type\": \"task.orphan_detected\",\n  \"severity\": \"warn\",\n  \"actor\": \"system\",\n  \"result\": \"SKIPPED\",\n  \"entity_type\": \"google_task\",\n  \"metadata\": {\n    \"task_id\": \"{{ $json.taskId }}\",\n    \"title\": \"{{ $json.title }}\",\n    \"reason\": \"{{ $json.reason }}\",\n    \"error\": \"{{ $json.error }}\",\n    \"status\": \"{{ $json.status }}\"\n  },\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        320,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-ec09784e004e",
+      "name": "Audit Orphan Task",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-54eb6bb22b7d",
+      "name": "Split 1 Orphan at a Time"
+    },
+    {
+      "parameters": {
+        "amount": 2
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        160,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-2cb6714c4437",
+      "name": "Wait 2s"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-461ea0fdd5e2",
+      "name": "Read OrphanAudited",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -784,
+        304
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-e41237d2fd72",
+              "leftValue": "={{ $json._orphan_action }}",
+              "rightValue": "emit",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-6b977ce46846",
+      "name": "Split by Action",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -224,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "taskId": "={{ $('Split 1 Orphan at a Time').item.json.taskId }}",
+            "first_emitted_at": "={{ $('Split 1 Orphan at a Time').item.json.first_emitted_at }}",
+            "reason": "={{ $('Split 1 Orphan at a Time').item.json.reason }}",
+            "title": "={{ $('Split 1 Orphan at a Time').item.json.title }}",
+            "resolved_at": "={{ $('Split 1 Orphan at a Time').item.json.resolved_at }}"
+          },
+          "schema": [
+            {
+              "id": "taskId",
+              "displayName": "taskId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "first_emitted_at",
+              "displayName": "first_emitted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "resolved_at",
+              "displayName": "resolved_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "matchingColumns": [
+            "taskId"
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-5900174c300c",
+      "name": "Mark Orphan Audited",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        528,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "taskId": "={{ $json.taskId }}",
+            "resolved_at": "={{ $json.resolved_at }}"
+          },
+          "schema": [
+            {
+              "id": "taskId",
+              "displayName": "taskId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "first_emitted_at",
+              "displayName": "first_emitted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "resolved_at",
+              "displayName": "resolved_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "matchingColumns": [
+            "taskId"
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-d7494c0c53e4",
+      "name": "Mark Orphan Resolved",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        16,
+        288
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "options": {
+          "dataLocationOnSheet": {
+            "values": {
+              "rangeDefinition": "specifyRange",
+              "range": "A:A"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -160,
+        -240
+      ],
+      "id": "00000000-0000-4000-8000-a149dca11280",
+      "name": "Read MAQ Keys",
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Master Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Master Switch": {
+      "main": [
+        [
+          {
+            "node": "Is Switch ON?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Switch ON?": {
+      "main": [
+        [
+          {
+            "node": "Get many tasks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Audit Halt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many tasks": {
+      "main": [
+        [
+          {
+            "node": "Read OrphanAudited",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Split: Orphan or Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split: Orphan or Sync": {
+      "main": [
+        [
+          {
+            "node": "Split by Action",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split 1 Orphan at a Time": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Wait 2s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 2s": {
+      "main": [
+        [
+          {
+            "node": "Audit Orphan Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Orphan Task": {
+      "main": [
+        [
+          {
+            "node": "Mark Orphan Audited",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read OrphanAudited": {
+      "main": [
+        [
+          {
+            "node": "Read MAQ Keys",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split by Action": {
+      "main": [
+        [
+          {
+            "node": "Split 1 Orphan at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Orphan Resolved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Orphan Audited": {
+      "main": [
+        [
+          {
+            "node": "Split 1 Orphan at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read MAQ Keys": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

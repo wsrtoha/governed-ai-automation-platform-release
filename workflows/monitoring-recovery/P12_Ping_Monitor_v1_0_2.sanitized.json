@@ -1,0 +1,185 @@
+{
+  "id": "pfa0bbb65135e36f",
+  "name": "P12 – Ping Monitor v1.0.2 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -928,
+        -320
+      ],
+      "id": "00000000-0000-4000-8000-85b73059c08a",
+      "name": "Every 10 min"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT enabled FROM p12_master_switch WHERE id=1) AS enabled, s.last_ping_at, s.battery_level, s.connection_ok, s.monitor_started_at, s.last_alert_at, EXTRACT(EPOCH FROM (now()-s.last_ping_at))/60 AS gap_min, EXTRACT(EPOCH FROM (now()-COALESCE(s.monitor_started_at, now())))/60 AS since_start_min, EXTRACT(EPOCH FROM (now()-COALESCE(s.last_alert_at, now()-interval '1 year')))/60 AS since_alert_min FROM p12_ping_status s WHERE s.id=1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -752,
+        -320
+      ],
+      "id": "00000000-0000-4000-8000-c2261df3de15",
+      "name": "Read State",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE p12_ping_status SET monitor_started_at=now() WHERE id=1 AND (monitor_started_at IS NULL OR monitor_started_at < now() - interval '1 day');",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -752,
+        -144
+      ],
+      "id": "00000000-0000-4000-8000-74da8efdbfce",
+      "name": "Refresh Start Marker",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d=$json;\nif(d.enabled!==true){ return null; }               // killswitch gate (C3: monitor gates)\nif(d.last_ping_at===null){ return null; }            // no pings yet — nothing to judge\nif(parseFloat(d.since_start_min)<25){ return null; } // C6: suppress one window after monitor start\nif(parseFloat(d.since_alert_min)<120){ return null; }// anti-spam: max 1 alert / 2h\nconst gap=Math.round(parseFloat(d.gap_min));\nconst batt=parseInt(d.battery_level);\nlet alert=null;\nif(gap>25){ alert='\\ud83d\\udd15 <b>Phone heartbeat gap</b>\\nNo ping received for '+gap+' min (cadence 10 min).\\nObserved from Dell only: phone/app unreachable OR the stack itself restarted \\u2013 cannot be distinguished from here.'; }\nelse if(batt>=0&&batt<10){ alert='\\ud83e\\udeab <b>Phone battery low</b>\\nBattery reported at '+batt+'% on the last ping.'; }\nif(!alert){ return null; }\nreturn { json:{ text: alert } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -544,
+        -320
+      ],
+      "id": "00000000-0000-4000-8000-8cc4428c1436",
+      "name": "Judge"
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -352,
+        -320
+      ],
+      "id": "00000000-0000-4000-8000-04dfdd2ddb75",
+      "name": "Telegram Alert",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE p12_ping_status SET last_alert_at=now() WHERE id=1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -144,
+        -320
+      ],
+      "id": "00000000-0000-4000-8000-c75456061c94",
+      "name": "Mark Alerted",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 10 min": {
+      "main": [
+        [
+          {
+            "node": "Read State",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Refresh Start Marker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read State": {
+      "main": [
+        [
+          {
+            "node": "Judge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Judge": {
+      "main": [
+        [
+          {
+            "node": "Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Alert": {
+      "main": [
+        [
+          {
+            "node": "Mark Alerted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

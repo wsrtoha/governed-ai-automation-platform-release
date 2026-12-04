@@ -1,0 +1,100 @@
+name: ci
+
+# Actions are pinned to commit SHAs (resolved 2026-12-04 from the tags in the comments).
+# Not yet executed on GitHub: the first run happens after the repository is created.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Workflow guard, negative controls, Code-node tests, privacy scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Record runner and tool versions
+        run: |
+          { echo "### tests job: environment"; echo "runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"; echo "os: $(. /etc/os-release && echo "$PRETTY_NAME")"; echo "kernel: $(uname -r)"; echo "node: $(node -v)  npm: $(npm -v)"; echo "commit: $GITHUB_SHA"; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Workflow guard (W-1..W-14)
+        run: node tests/validate_workflows.js
+      - name: Guard negative controls (each check must catch an injected violation)
+        run: node tests/guard_negative_controls.js
+      - name: Code-node tests (synthetic data, no network)
+        run: node tests/run_code_node_tests.js
+      - name: Demo release gate (any FINDING or FAIL must exit nonzero)
+        run: node tests/demo_exit_gate_test.js
+      - name: Privacy scan self-test (each pattern must catch an injected example)
+        run: node tests/privacy_scan.js --self-test
+      - name: Privacy scan (emails, phone numbers, IPs, URL hosts, home paths, long identifiers)
+        run: node tests/privacy_scan.js
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install detect-secrets (pinned)
+        run: pip install detect-secrets==1.5.0
+      - name: Record runner and tool versions
+        run: |
+          { echo "### secret-scan job: environment"; echo "runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"; echo "python: $(python3 --version)"; echo "detect-secrets: $(detect-secrets --version)"; echo "commit: $GITHUB_SHA"; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Scan all files, fail on any finding
+        run: |
+          detect-secrets scan --all-files --exclude-files '^\.git/' > ds.json
+          python3 - <<'EOF'
+          import json, sys
+          results = json.load(open("ds.json"))["results"]
+          for path, items in results.items():
+              for item in items:
+                  print(f"FINDING {path}:{item['line_number']} {item['type']}")
+          sys.exit(1 if results else 0)
+          EOF
+
+  demos:
+    name: Isolated demonstrations A, B, C, D (real n8n 2.30.3, mocked services)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: tests
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Run demos (disposable runner; phase 2 in a loopback-only network namespace via sudo unshare)
+        env:
+          RESULTS_DIR: ${{ runner.temp }}/demo-results
+          RUN_DIR: ${{ runner.temp }}/demo-run
+          PSQL: /usr/lib/postgresql/16/bin/psql
+        run: bash demo/scripts/run_demos_local.sh
+      - name: Record runner and tool versions, and hashes of the results
+        if: always()
+        env:
+          RESULTS_DIR: ${{ runner.temp }}/demo-results
+          RUN_DIR: ${{ runner.temp }}/demo-run
+        run: |
+          mkdir -p "$RESULTS_DIR"
+          { echo "runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"; echo "os: $(. /etc/os-release && echo "$PRETTY_NAME")"; echo "kernel: $(uname -r)"; echo "node: $(node -v)  npm: $(npm -v)"
+            echo "n8n: $("$RUN_DIR/n8n/node_modules/.bin/n8n" --version 2>/dev/null || echo unknown)"; echo "postgresql: $(/usr/lib/postgresql/16/bin/postgres --version 2>/dev/null || echo unknown)"; echo "commit: $GITHUB_SHA"; echo "run: $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"; } > versions.txt
+          (cd "$RESULTS_DIR" && sha256sum -- * 2>/dev/null | grep -v SHA256SUMS > SHA256SUMS.txt || true)
+          mv versions.txt "$RESULTS_DIR/versions.txt"
+          { echo "### demos job: environment"; cat "$RESULTS_DIR/versions.txt"; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep the recorded results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: demo-results
+          path: ${{ runner.temp }}/demo-results

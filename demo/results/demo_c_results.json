@@ -1,0 +1,262 @@
+{
+  "demo": "Demo C – local reliability and hybrid AI",
+  "started_at": "2026-12-04T11:21:44.111Z",
+  "finished_at": "2026-12-04T11:22:21.906Z",
+  "n8n": "2.30.3",
+  "passed": 19,
+  "findings": 0,
+  "failed": 0,
+  "total": 19,
+  "steps": [
+    {
+      "id": "C-1",
+      "title": "Phone ping with the operator overlay identity -> status row upserted with typed fields",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "http": 200,
+        "row": [
+          "77",
+          "t",
+          "demo-1.0"
+        ]
+      }
+    },
+    {
+      "id": "C-2",
+      "title": "Ping with a foreign overlay identity -> ignored, status unchanged",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "http": 200,
+        "battery_level": "77"
+      }
+    },
+    {
+      "id": "C-3",
+      "title": "Ping while the kill switch is OFF -> still recorded (telemetry bypasses the switch by design)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "http": 200,
+        "battery_level": "66"
+      }
+    },
+    {
+      "id": "C-4",
+      "title": "No ping for 40 min (cadence 10) -> Ping Monitor sends a heartbeat-gap alert and records it",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "alerts": [
+          "🔕 <b>Phone heartbeat gap</b>\nNo ping re"
+        ]
+      }
+    },
+    {
+      "id": "C-5",
+      "title": "Monitor runs again 1 min later -> no second alert (at most one per 2 h)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "alerts": 0
+      }
+    },
+    {
+      "id": "C-6",
+      "title": "Same gap with the kill switch OFF -> monitor is gated, no alert",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "alerts": 0
+      }
+    },
+    {
+      "id": "C-7",
+      "title": "A workflow fails -> error stored in PostgreSQL first, then one Telegram alert; record marked alerted",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "http": 200,
+        "reports": [
+          [
+            "DEMO HARNESS – failing workflow (not production)",
+            "unknown node",
+            "alerted"
+          ]
+        ],
+        "alerts": 1
+      }
+    },
+    {
+      "id": "C-8",
+      "title": "Same workflow fails again within 15 min -> stored, alert suppressed, suppressed counter incremented",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "reports": [
+          "alerted",
+          "suppressed"
+        ],
+        "new_alerts": 0,
+        "suppressed_count": "1"
+      }
+    },
+    {
+      "id": "C-9",
+      "title": "Reporter switched off through its off-ramp flag -> no alert and no record (the off-ramp is a full stop)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "records_before": "2",
+        "records_after": "2",
+        "alerts": 0
+      }
+    },
+    {
+      "id": "C-10",
+      "title": "Valid SMS with the operator identity -> stored as pending (parameterized insert)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "http": 200,
+        "rows": [
+          [
+            "pending",
+            "kept:E1,E2"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "C-11",
+      "title": "SMS with a foreign overlay identity -> 401, nothing stored",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "http": 401
+      }
+    },
+    {
+      "id": "C-12",
+      "title": "SMS while the kill switch is OFF -> 503 so the gateway retries later, nothing stored",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "http": 503
+      }
+    },
+    {
+      "id": "C-13",
+      "title": "One-time code -> classified by the deterministic filter (not by a model); drop telemetry keeps counts, not text",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "http": 200,
+        "inbox": [
+          [
+            "otp_dropped",
+            "layerA:verification code"
+          ]
+        ],
+        "drops": [
+          [
+            "layerA:verification code",
+            "50"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "C-14",
+      "title": "Bill SMS -> local model extracts the obligation; result stored; local model called with the date-anchored prompt",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "row": [
+          "processed",
+          "bill",
+          "",
+          "agree"
+        ],
+        "providers": [
+          "ollama",
+          "ollama",
+          "ollama",
+          "openai",
+          "openai",
+          "openai"
+        ]
+      }
+    },
+    {
+      "id": "C-15",
+      "title": "Cloud recall audit is called with the raw SMS text and sender (the documented egress), only to the mocked endpoint",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "openai_calls": 3,
+        "includes_raw_text": true
+      }
+    },
+    {
+      "id": "C-16",
+      "title": "Local model says \"no obligation\", cloud auditor finds one -> row promoted (nano_recall), nothing dropped",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "row": [
+          "processed",
+          "nano_recall",
+          "Demo Bank"
+        ],
+        "note": "model answers are canned; this checks the merge rule, not model quality"
+      }
+    },
+    {
+      "id": "C-17",
+      "title": "One-time code text is erased once it has been audited",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "body_erased": true,
+        "audited": "t"
+      }
+    },
+    {
+      "id": "C-18",
+      "title": "Recall audit switched off -> only the local model is called; no SMS text leaves the host",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "providers": [
+          "ollama"
+        ]
+      }
+    },
+    {
+      "id": "C-19",
+      "title": "Retention: text older than 30 days erased, noise text older than 7 days erased, failed rows older than 30 days flagged expired (not deleted), drop log older than 30 days purged",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "rows": {
+          "noise-1": {
+            "status": "processed",
+            "body_null": true
+          },
+          "old-1": {
+            "status": "processed",
+            "body_null": true
+          },
+          "old-2": {
+            "status": "expired_unprocessed",
+            "body_null": true
+          }
+        },
+        "old_drops": "0",
+        "note": "a PENDING row is fetched before the retention steps run, so an old pending row is still processed once in that run"
+      }
+    }
+  ]
+}

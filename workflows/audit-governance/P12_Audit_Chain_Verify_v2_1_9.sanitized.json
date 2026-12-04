@@ -1,0 +1,761 @@
+{
+  "id": "pf2b6de666b1fac9",
+  "name": "P12 – Audit Chain Verify v2.1.9 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -6768,
+        1440
+      ],
+      "id": "00000000-0000-4000-8000-b88c59753b46",
+      "name": "When called by another workflow"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -6768,
+        1632
+      ],
+      "id": "00000000-0000-4000-8000-f62e8fb264a8",
+      "name": "When clicking 'Execute workflow'"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 30 0 * * 1"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -6768,
+        1840
+      ],
+      "id": "00000000-0000-4000-8000-07ecaf0d8ed1",
+      "name": "Schedule Monday 00:30 PT"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "_Config",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "key",
+              "lookupValue": "MASTER_SWITCH"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -6544,
+        1632
+      ],
+      "id": "00000000-0000-4000-8000-92ffa1e22547",
+      "name": "Read Master Switch",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "verify-cond",
+              "leftValue": "={{ $json.value }}",
+              "rightValue": "ON",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -6384,
+        1632
+      ],
+      "id": "00000000-0000-4000-8000-4e44dd0dd379",
+      "name": "Is Switch ON?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"{{ $workflow.name }}\",\n  \"event_type\": \"workflow.halted_by_master_switch\",\n  \"severity\": \"warn\",\n  \"actor\": \"system\",\n  \"result\": \"BLOCKED\",\n  \"entity_type\": \"workflow_run\",\n  \"metadata\": {\"switch_value\": \"{{ $('Read Master Switch').item.json.value || 'unreachable' }}\"},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -6096,
+        1856
+      ],
+      "id": "00000000-0000-4000-8000-a5702a7e4512",
+      "name": "Audit Halt",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Audit Log",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -6048,
+        1536
+      ],
+      "id": "00000000-0000-4000-8000-ee9e40efa051",
+      "name": "Read Audit Log",
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Google Sheets parses a hash shaped like <digits>e<digits> as scientific notation when a\n// cell is written with USER_ENTERED: 26146320514153e7 comes back as 261463205141530000000.\n// That is a TRANSPORT corruption, not a broken chain - the Audit Log Archiver was copying with\n// the default cell format (fixed in v1.9). Roughly 1 in 1369 hex hashes has that shape, so\n// existing archive rows already carry mangled copies and a strict string compare would alarm\n// on every one of them. Compare on the numeric interpretation as a fallback, and say so.\nvar coerced_matches = 0;\nfunction hashEq(expected, stored){\n  const a = String(expected==null?'':expected).trim();\n  const b = String(stored==null?'':stored).trim();\n  if (a === b) { return { eq:true, coerced:false }; }\n  if (/^\\d+e\\d+$/i.test(a) && /^[\\d.]+(?:[eE][+-]?\\d+)?$/.test(b)) {\n    const na = Number(a), nb = Number(b);\n    if (isFinite(na) && isFinite(nb) && na === nb) { coerced_matches++; return { eq:true, coerced:true }; }\n  }\n  return { eq:false, coerced:false };\n}\n// Walk Chain v4.0 - TWO-SOURCE (Archive + live) with boundary-stitch HARD-FAIL\n// Archive relocated rows in original order (append-only, contiguous top blocks) =>\n// combined = [archive rows] + [live rows] reconstructs the ORIGINAL log exactly.\n// All original anchor semantics (anchor_row indexes the original numbering) apply to combined.\n// The hash walk crossing the archive->live boundary IS the stitch verification:\n// live head's chain_hash is computed from archive tail's chain_hash. Any relocation/order\n// error breaks the walk AT the boundary => named FAIL_STITCH (hard-fail, never skip).\n\nconst crypto = require('crypto');\nconst GENESIS_SENTINEL = 'genesis_v1_2026-05-04';\nconst HASH_LENGTH = 16;\nconst startTime = Date.now();\n\n// --- sources ---\nconst liveRows = $input.all().map(i => i.json);\nlet archiveRows = [];\ntry { archiveRows = $('Read Archive Log').all().map(i => i.json); } catch(e) { archiveRows = []; }\n// drop placeholder-empty items (alwaysOutputData artifact / blank rows): no timestamp AND no chain_hash\narchiveRows = archiveRows.filter(r => (String(r.timestamp||'').trim()!=='') || (String(r.chain_hash||'').trim()!==''));\n\nconst boundaryIdx = archiveRows.length;              // combined index where live begins\nconst allRows = archiveRows.concat(liveRows);        // ORIGINAL-order reconstruction\nconst totalRowsRaw = allRows.length;\n\nfunction segOf(i){ return i < boundaryIdx ? 'archive' : 'live'; }\nfunction physRow(i){ return i < boundaryIdx ? (i + 2) : (i - boundaryIdx + 2); } // sheet row in its own doc\nfunction origRow(i){ return i + 2; }                 // original pre-split numbering\n\n// --- anchor config ---\nconst configRows = $('Read Anchor Config').all().map(i => i.json);\nconst cfg = {};\nfor (const row of configRows){ if (row.key && row.value !== undefined && row.value !== null) cfg[row.key]=row.value; }\nconst anchor_row = parseInt(cfg.anchor_row || '0', 10);\nconst anchor_chain_hash = (cfg.anchor_chain_hash || '').toString().trim();\nconst cw_start = parseInt(cfg.corruption_window_start_row || '0', 10);\nconst cw_end = parseInt(cfg.corruption_window_end_row || '0', 10);\n\nconst fieldsToHash = ['timestamp','execution_id','workflow_name','event_type','severity','entity_id','entity_type','actor','result','duration_ms','error_code','error_message','metadata','trace_id','payload_hash','approval_level','approval_evidence'];\nconst ANCHOR_MODE = anchor_row > 0 && anchor_chain_hash !== '';\n\nfunction walk(startIdx, seedHash){\n  let prevHash = seedHash, firstBrokenIdx = -1, expectedHash = null, actualHash = null;\n  let verifiedCount = 0, stoppedAtEndOfData = false, stopIdx = -1;\n  for (let i = startIdx; i < allRows.length; i++){\n    const row = allRows[i];\n    const rowChainHash = (row.chain_hash || '').toString().trim();\n    if (!rowChainHash){ stoppedAtEndOfData = true; stopIdx = i; break; }\n    const rowData = fieldsToHash.map(f => `${f}=${row[f] || ''}`).join('|');\n    const computed = crypto.createHash('sha256').update(prevHash + rowData).digest('hex').slice(0, HASH_LENGTH);\n    const _cmp = hashEq(computed, rowChainHash);\n    if (!_cmp.eq){ firstBrokenIdx = i; expectedHash = computed; actualHash = rowChainHash; break; }\n    // When the stored value matched only after numeric coercion, it is a CORRUPTED TRANSPORT\n    // COPY - the archiver wrote it with USER_ENTERED and Sheets turned 26146320514153e7 into\n    // 2.61E+20. The TRUE hash is the computed one, and every downstream row was chained from\n    // the true value, not the mangled one. Carrying the stored value forward here is what made\n    // row 5973 look broken when the chain was intact.\n    prevHash = _cmp.coerced ? computed : rowChainHash;\n    verifiedCount++;\n  }\n  return {firstBrokenIdx, expectedHash, actualHash, verifiedCount, stoppedAtEndOfData, stopIdx};\n}\n\nlet startIdx, seed, mode;\nif (ANCHOR_MODE){\n  // HASH-ANCHORED (v2.1.3): locate anchor row by its chain_hash in the combined array, NOT by numeric\n  // index. Numeric combined-index is unstable under weekly archiving (boundaryIdx grows); chain_hash\n  // is stable wherever the row lives (archive or live). Walk starts at the row AFTER the anchor.\n  let anchorIdx=-1;\n  for (let i=0;i<allRows.length;i++){\n    if (String(allRows[i].chain_hash||'').trim()===anchor_chain_hash){ anchorIdx=i; break; }\n  }\n  if (anchorIdx<0){\n    // anchor row not found in either source — hard fail (anchor lost = cannot verify from anchor)\n    return [{json:{verification_result:'FAIL_ANCHOR_NOT_FOUND', mode:'anchor',\n      anchor_row, anchor_chain_hash,\n      archive_rows: boundaryIdx, live_rows: liveRows.length, total_rows_raw: totalRowsRaw,\n      note:'anchor_chain_hash not present in archive or live — anchor row missing, cannot verify',\n      report_text:'CHAIN VERIFY FAIL_ANCHOR_NOT_FOUND: anchor_chain_hash '+anchor_chain_hash+' not found in combined '+totalRowsRaw+' rows.',\n      verification_duration_sec:((Date.now()-startTime)/1000).toFixed(2)}}];\n  }\n  mode='anchor'; startIdx = anchorIdx + 1; seed = anchor_chain_hash;\n}\nelse {\n  mode='legacy';\n  let g=-1;\n  for (let i=0;i<allRows.length;i++){ if ((allRows[i].chain_hash||'').toString().trim()!==''){ g=i; break; } }\n  if (g<0){\n    return [{json:{verification_result:'NO_CHAIN', mode, total_rows:0, total_rows_raw:totalRowsRaw,\n      archive_rows: boundaryIdx, live_rows: liveRows.length,\n      verification_duration_sec: ((Date.now()-startTime)/1000).toFixed(2)}}];\n  }\n  startIdx=g; seed=GENESIS_SENTINEL;\n}\n\nconst w = walk(startIdx, seed);\n\n// --- result classification with boundary-stitch HARD-FAIL semantics ---\nlet result;\nlet stitch_verified = false;\nconst walkedPastBoundary = (startIdx >= boundaryIdx) /* started in live */ ||\n  (w.firstBrokenIdx < 0 && !w.stoppedAtEndOfData) /* clean walk to end */ ||\n  (w.firstBrokenIdx >= boundaryIdx) || (w.stoppedAtEndOfData && w.stopIdx >= boundaryIdx);\n\nif (w.firstBrokenIdx === boundaryIdx && boundaryIdx > 0 && startIdx < boundaryIdx){\n  // break EXACTLY at the archive->live seam = stitch mismatch (indistinguishable from tampering at split)\n  result = 'FAIL_STITCH';\n} else if (w.stoppedAtEndOfData && w.stopIdx < boundaryIdx){\n  // empty chain_hash INSIDE archive segment: walk never reached live = silent under-coverage => HARD FAIL\n  result = 'FAIL_ARCHIVE_TRUNCATED';\n} else if (w.firstBrokenIdx >= 0){\n  result = (mode==='anchor') ? 'FAIL_POST_ANCHOR' : 'FAIL';\n} else {\n  result = (mode==='anchor') ? 'PASS_WITH_DEBT' : 'PASS';\n  stitch_verified = boundaryIdx > 0 && walkedPastBoundary; // chain crossed the seam mathematically\n}\n\nconst duration=((Date.now()-startTime)/1000).toFixed(2);\nconst bi=w.firstBrokenIdx;\nconst report = `CHAIN VERIFICATION REPORT (two-source v4.0)\nRun timestamp: ${new Date().toISOString()}\nMode: ${mode}\nSources: archive=${boundaryIdx} rows + live=${liveRows.length} rows (combined=${totalRowsRaw})\nBoundary (combined original row): ${boundaryIdx>0 ? origRow(boundaryIdx) : 'N/A (no archive)'}\nStitch verified: ${stitch_verified}\nAnchor row (original numbering): ${anchor_row||'N/A'} | anchor hash: ${anchor_chain_hash||'N/A'}\nDebt window: rows ${cw_start}-${cw_end}\nRows verified: ${w.verifiedCount}\nStopped at end of data: ${w.stoppedAtEndOfData}\nResult: ${result}\nFirst broken (original row): ${bi>=0?origRow(bi):'N/A'} | segment: ${bi>=0?segOf(bi):'N/A'} | physical row in its doc: ${bi>=0?physRow(bi):'N/A'}\nExpected: ${w.expectedHash||'N/A'} | Actual: ${w.actualHash||'N/A'}\nDuration: ${duration}s`;\n\nreturn [{json:{\n  verification_result: result,\n  run_timestamp: new Date().toISOString(),\n  mode,\n  archive_rows: boundaryIdx,\n  live_rows: liveRows.length,\n  total_rows_raw: totalRowsRaw,\n  boundary_original_row: boundaryIdx>0 ? origRow(boundaryIdx) : null,\n  stitch_verified,\n  anchor_row, anchor_chain_hash,\n  debt_window_start: cw_start, debt_window_end: cw_end,\n  post_anchor_rows_verified: w.verifiedCount,\n  total_rows: w.verifiedCount + (bi>=0?1:0),\n  chain_rows_count: w.verifiedCount,\n  stopped_at_end_of_data: w.stoppedAtEndOfData,\n  first_broken_row: bi>=0?origRow(bi):null,\n  first_broken_segment: bi>=0?segOf(bi):null,\n  first_broken_physical_row: bi>=0?physRow(bi):null,\n  expected_chain_hash: w.expectedHash,\n  actual_chain_hash: w.actualHash,\n  verification_duration_sec: duration,\n  report_text: report\n}}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -5840,
+        1536
+      ],
+      "id": "00000000-0000-4000-8000-2922ac77a8c2",
+      "name": "Walk Chain"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "verify-result-cond",
+              "leftValue": "={{ $json.verification_result }}",
+              "rightValue": "PASS",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -5664,
+        1536
+      ],
+      "id": "00000000-0000-4000-8000-12269650cc4b",
+      "name": "Is PASS?"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "key": "chain_verification_status",
+            "value": "={{ \"PASS at \" + $json.run_timestamp }}"
+          },
+          "matchingColumns": [
+            "key"
+          ],
+          "schema": [
+            {
+              "id": "key",
+              "displayName": "key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "value",
+              "displayName": "value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -5440,
+        1328
+      ],
+      "id": "00000000-0000-4000-8000-e2e9b746117d",
+      "name": "Update Config PASS",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"P12 – Audit Chain Verify\",\n  \"event_type\": \"audit.chain_verification_passed\",\n  \"severity\": \"info\",\n  \"actor\": \"system\",\n  \"result\": \"success\",\n  \"metadata\": {\"total_rows\": {{ $('Walk Chain').item.json.total_rows }}},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -5216,
+        1328
+      ],
+      "id": "00000000-0000-4000-8000-815313073294",
+      "name": "Audit: chain_verified",
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "key": "chain_verification_status",
+            "value": "={{ \"FAIL at \" + ($('Walk Chain').item.json.run_timestamp || new Date().toISOString()) }}",
+            "notes": "={{ \"FAIL at \" + ($('Walk Chain').item.json.run_timestamp || new Date().toISOString()) }}"
+          },
+          "matchingColumns": [
+            "key"
+          ],
+          "schema": [
+            {
+              "id": "key",
+              "displayName": "key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "value",
+              "displayName": "value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -5440,
+        1728
+      ],
+      "id": "00000000-0000-4000-8000-e614cbe60654",
+      "name": "Update Config FAIL",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"P12 – Audit Chain Verify\",\n  \"event_type\": \"audit.chain_verification_failed\",\n  \"severity\": \"security\",\n  \"actor\": \"system\",\n  \"result\": \"FAILURE\",\n  \"metadata\": {\n    \"first_broken_row\": {{ $('Walk Chain').item.json.first_broken_row }},\n    \"expected_chain_hash\": \"{{ $('Walk Chain').item.json.expected_chain_hash }}\",\n    \"actual_chain_hash\": \"{{ $('Walk Chain').item.json.actual_chain_hash }}\",\n    \"total_rows\": {{ $('Walk Chain').item.json.total_rows }},\n    \"chain_rows_verified_before_break\": {{ $('Walk Chain').item.json.chain_rows_count }},\n    \"duration_sec\": \"{{ $('Walk Chain').item.json.verification_duration_sec }}\"\n  },\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -5216,
+        1728
+      ],
+      "id": "00000000-0000-4000-8000-0490616b1617",
+      "name": "Audit: chain_broken",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -4992,
+        1728
+      ],
+      "id": "00000000-0000-4000-8000-0c8ba1d530a6",
+      "name": "Telegram Alert FAIL",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "_Config",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -6208,
+        1632
+      ],
+      "id": "00000000-0000-4000-8000-0e05d3ff0c7f",
+      "name": "Read Anchor Config",
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Audit Log Archive",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -6016,
+        1760
+      ],
+      "id": "00000000-0000-4000-8000-5b6339a3d127",
+      "name": "Read Archive Log",
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Walk Chain has THREE exits with THREE different field sets:\n//   FAIL_ANCHOR_NOT_FOUND -> report_text, note, anchor_*   (no first_broken_*, no run_timestamp)\n//   NO_CHAIN              -> archive_rows, live_rows only\n//   main result           -> first_broken_*, chain_rows_count, run_timestamp\n// The old Telegram template referenced only the third shape, so a genuine anchor-loss was\n// detected, routed to FAIL, and then failed to send. Compose defensively instead.\nconst w = ($('Walk Chain').first() || {}).json || {};\nconst L = [];\nconst has = v => v !== undefined && v !== null && v !== '';\n// parse_mode is HTML on the Telegram node: without it Telegram eats underscores as\n// markdown, so FAIL_ANCHOR_NOT_FOUND arrived as FAILANCHORNOTFOUND and hashes lost\n// their shape. Escape the three HTML chars; underscores then survive verbatim.\nconst e = v => String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');\n\nL.push('\\u{1F6A8} CHAIN VERIFY FAIL: ' + (has(w.verification_result) ? e(w.verification_result) : 'UNKNOWN'));\nif (has(w.report_text)) { L.push('', e(w.report_text)); }\nif (has(w.note))        { L.push('', e(w.note)); }\n\nif (has(w.first_broken_row)) {\n  L.push('');\n  L.push('First broken (original row): ' + e(w.first_broken_row));\n  L.push('Segment: ' + (has(w.first_broken_segment) ? e(w.first_broken_segment) : '?') +\n         ' (physical row ' + (has(w.first_broken_physical_row) ? e(w.first_broken_physical_row) : '?') + ')');\n  if (has(w.expected_chain_hash)) L.push('Expected: ' + e(w.expected_chain_hash));\n  if (has(w.actual_chain_hash))   L.push('Actual: '   + e(w.actual_chain_hash));\n}\nif (has(w.anchor_chain_hash)) {\n  L.push('', 'Anchor: row ' + (has(w.anchor_row) ? e(w.anchor_row) : '?') + ' / ' + e(w.anchor_chain_hash));\n}\nL.push('');\nL.push('Archive rows: ' + (has(w.archive_rows) ? e(w.archive_rows) : '?') +\n       ' | Live rows: ' + (has(w.live_rows) ? e(w.live_rows) : '?'));\nif (has(w.chain_rows_count)) L.push('Verified before break: ' + e(w.chain_rows_count));\nL.push('', 'INVESTIGATE IMMEDIATELY.');\n\nconst text = L.join('\\n').trim();\nreturn [{ json: { text: text.length ? text : '\\u{1F6A8} CHAIN VERIFY FAIL (no detail available from Walk Chain)' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -5182,
+        1728
+      ],
+      "id": "00000000-0000-4000-8000-41a875b1275e",
+      "name": "Build FAIL Alert"
+    }
+  ],
+  "connections": {
+    "When called by another workflow": {
+      "main": [
+        [
+          {
+            "node": "Read Master Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Read Master Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Monday 00:30 PT": {
+      "main": [
+        [
+          {
+            "node": "Read Master Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Master Switch": {
+      "main": [
+        [
+          {
+            "node": "Is Switch ON?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Switch ON?": {
+      "main": [
+        [
+          {
+            "node": "Read Anchor Config",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Audit Halt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Audit Log": {
+      "main": [
+        [
+          {
+            "node": "Walk Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Walk Chain": {
+      "main": [
+        [
+          {
+            "node": "Is PASS?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is PASS?": {
+      "main": [
+        [
+          {
+            "node": "Update Config PASS",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Config FAIL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Config PASS": {
+      "main": [
+        [
+          {
+            "node": "Audit: chain_verified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Config FAIL": {
+      "main": [
+        [
+          {
+            "node": "Audit: chain_broken",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit: chain_broken": {
+      "main": [
+        [
+          {
+            "node": "Build FAIL Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build FAIL Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Anchor Config": {
+      "main": [
+        [
+          {
+            "node": "Read Archive Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Archive Log": {
+      "main": [
+        [
+          {
+            "node": "Read Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build FAIL Alert": {
+      "main": [
+        [
+          {
+            "node": "Telegram Alert FAIL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

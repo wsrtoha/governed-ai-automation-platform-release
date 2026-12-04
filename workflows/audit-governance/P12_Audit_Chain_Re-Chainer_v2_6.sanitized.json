@@ -1,0 +1,923 @@
+{
+  "id": "pf97bb16c5f14ce1",
+  "name": "P12 – Audit Chain Re-Chainer v2.6 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0 8,10,12,14,16,18,20,22 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "id": "00000000-0000-4000-8000-8facd6e6b1fc",
+      "name": "Cron (2h, 08-22 PT)",
+      "position": [
+        -2080,
+        352
+      ]
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "id": "00000000-0000-4000-8000-15e364c157b2",
+      "name": "Manual",
+      "position": [
+        -2080,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "_Config",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "key",
+              "lookupValue": "MASTER_SWITCH"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-78ae88f6c945",
+      "name": "Read Master Switch",
+      "position": [
+        -1872,
+        352
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ms",
+              "leftValue": "={{ $json.value }}",
+              "rightValue": "OFF",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "00000000-0000-4000-8000-daba43041d9c",
+      "name": "Master Switch OFF?",
+      "position": [
+        -1696,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "_Config",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "key",
+              "lookupValue": "rechainer_lock"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-370656ac3b6e",
+      "name": "Read Lock",
+      "position": [
+        -1520,
+        272
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Condition 2: positive lock, TTL 10 min.\nconst TTL_MIN=10;\nconst j=($input.all()[0]&&$input.all()[0].json)||{};\nconst val=String(j.value||'').trim();\nlet locked=false;\nif(val){ const t=new Date(val); if(!isNaN(t.getTime())) locked=((Date.now()-t.getTime())/60000)<TTL_MIN; }\nreturn [{json:{proceed:!locked, existing_lock:val||null}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "00000000-0000-4000-8000-e4f40d7d4c61",
+      "name": "Lock Free?",
+      "position": [
+        -1344,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "lf",
+              "leftValue": "={{ $json.proceed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "00000000-0000-4000-8000-b638242f0365",
+      "name": "If Lock Free",
+      "position": [
+        -1152,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "_Config",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "key": "rechainer_lock",
+            "value": "={{ new Date().toISOString() }}"
+          },
+          "schema": [
+            {
+              "id": "key",
+              "displayName": "key",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "value",
+              "displayName": "value",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "matchingColumns": [
+            "key"
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-4cdec47bbe7b",
+      "name": "Acquire Lock",
+      "position": [
+        -976,
+        272
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Audit Log",
+          "mode": "name"
+        },
+        "options": {
+          "dataLocationOnSheet": {
+            "values": {
+              "rangeDefinition": "specifyRange",
+              "headerRow": 1,
+              "firstDataRow": "={{ Math.max(2, $('Read Row Count (A:A)').all().length + 1 - 500) }}"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-0e35e7718bd0",
+      "name": "Read Audit Log",
+      "position": [
+        -784,
+        272
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Production re-chainer core. Self-locating (no pointer). Condition 1 (row_number order),\n// Condition 3 (collision guard, prefix-then-halt), enriched composite key.\nconst crypto=require('crypto');\nconst HASH_LENGTH=16;\nconst F=['timestamp','execution_id','workflow_name','event_type','severity','entity_id','entity_type','actor','result','duration_ms','error_code','error_message','metadata','trace_id','payload_hash','approval_level','approval_evidence'];\n\nlet rows=$input.all().map(i=>i.json).filter(r=>r.row_number!=null);\nrows.sort((a,b)=>Number(a.row_number)-Number(b.row_number));\n// §12.9 work-bounding: only process the last TAIL_LIMIT rows (seed + unhashed tail live here).\n// The read returns all rows (correct row-1 headers), but hashing/writes are bounded to the tail.\nconst TAIL_LIMIT=500;\nif(rows.length>TAIL_LIMIT) rows=rows.slice(rows.length-TAIL_LIMIT);\n\nfunction keyOf(r){ return String(r.timestamp||'')+'\\u0001'+String(r.execution_id||'')+'\\u0001'+String(r.event_type||''); }\nconst keyCount={};\nfor(const r of rows){ const k=keyOf(r); keyCount[k]=(keyCount[k]||0)+1; }\n\n// self-locate seed = last row with non-empty chain_hash\nlet seedIdx=-1;\nfor(let i=0;i<rows.length;i++){ if(String(rows[i].chain_hash||'').trim()!=='') seedIdx=i; }\nif(seedIdx<0) return [{json:{_status:true,_halt:false,updates:0,note:'ABORT: no hashed seed row (empty/genesis log)'}}];\n\nlet prevHash=String(rows[seedIdx].chain_hash).trim();\nconst updates=[]; let haltInfo=null;\nlet oldestUnhashedTs=null;\nfor(let i=seedIdx+1;i<rows.length;i++){\n  const row=rows[i];\n  const existing=String(row.chain_hash||'').trim();\n  if(existing){ prevHash=existing; continue; }   // already hashed mid-tail: advance seed\n  if(oldestUnhashedTs===null) oldestUnhashedTs=row.timestamp||null;\n\n  // Condition 3: composite key must be unique. PREFIX-THEN-HALT: write clean prefix, halt at collision.\n  const mult=keyCount[keyOf(row)]||0;\n  if(mult!==1){\n    haltInfo={halt_row:row.row_number, multiplicity:mult,\n      detail:'composite key resolves to '+mult+' rows (expected 1) — halted at this row; prefix before it is written'};\n    break;\n  }\n  const rowData=F.map(f=>`${f}=${row[f]||''}`).join('|');\n  const hash=crypto.createHash('sha256').update(prevHash+rowData).digest('hex').slice(0,HASH_LENGTH);\n  updates.push({json:{row_number:Number(row.row_number),\n     timestamp:row.timestamp, execution_id:row.execution_id, event_type:row.event_type,\n     chain_hash:hash}});\n  prevHash=hash;\n}\n\nconst status={_status:true, _halt:!!haltInfo, updates:updates.length,\n  halt: haltInfo||null, oldest_unhashed_ts: oldestUnhashedTs,\n  ran_at: new Date().toISOString()};\nreturn updates.concat([{json:status}]);\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "00000000-0000-4000-8000-78b9ce725801",
+      "name": "Chain Tail",
+      "position": [
+        -576,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "s",
+              "leftValue": "={{ $json._status }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "00000000-0000-4000-8000-c5bb9ed54093",
+      "name": "Is Status?",
+      "position": [
+        -384,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Audit Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $json.row_number }}",
+            "chain_hash": "={{ $json.chain_hash }}"
+          },
+          "schema": [
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "chain_hash",
+              "displayName": "chain_hash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "matchingColumns": [
+            "row_number"
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-c97a78b463fb",
+      "name": "Write Chain Hash (RAW)",
+      "position": [
+        -176,
+        192
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "_Config",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "key": "rechainer_status",
+            "value": "={{ 'ran_at=' + $json.ran_at + ' updates=' + $json.updates + ' halt=' + $json._halt + ' oldest_unhashed=' + ($json.oldest_unhashed_ts||'none') }}"
+          },
+          "schema": [
+            {
+              "id": "key",
+              "displayName": "key",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "value",
+              "displayName": "value",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "matchingColumns": [
+            "key"
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-66eaf28f0fb2",
+      "name": "Write Status",
+      "position": [
+        -176,
+        352
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "h",
+              "leftValue": "={{ $('Is Status?').first().json._halt }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "00000000-0000-4000-8000-53741a6ff719",
+      "name": "Halt?",
+      "position": [
+        16,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "={{ 'Re-Chainer HALT (Condition 3 collision)\\nRow: ' + ($('Is Status?').first().json.halt?$('Is Status?').first().json.halt.halt_row:'?') + ' multiplicity=' + ($('Is Status?').first().json.halt?$('Is Status?').first().json.halt.multiplicity:'?') + '\\nWrote clean prefix of ' + $('Is Status?').first().json.updates + ' rows, halted at collision. Composite key non-unique — INVESTIGATE. Tail will stop advancing until resolved.' }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "id": "00000000-0000-4000-8000-ad010b76ebfc",
+      "name": "Halt Alert",
+      "position": [
+        224,
+        272
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "_Config",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "key": "rechainer_lock",
+            "value": ""
+          },
+          "schema": [
+            {
+              "id": "key",
+              "displayName": "key",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "value",
+              "displayName": "value",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "matchingColumns": [
+            "key"
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-a2d7c2553029",
+      "name": "Release Lock",
+      "position": [
+        224,
+        464
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Audit Log",
+          "mode": "name"
+        },
+        "options": {
+          "dataLocationOnSheet": {
+            "values": {
+              "rangeDefinition": "specifyRangeA1",
+              "range": "A:A"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -984,
+        272
+      ],
+      "id": "00000000-0000-4000-8000-3d17e457026c",
+      "name": "Read Row Count (A:A)",
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Audit Log",
+          "mode": "name"
+        },
+        "options": {
+          "dataLocationOnSheet": {
+            "values": {
+              "rangeDefinition": "specifyRange",
+              "headerRow": 1,
+              "firstDataRow": "={{ Math.max(2, $('Read Row Count (A:A)').all().length + 1 - 500) }}"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-8e3dd526bd89",
+      "name": "Re-read Audit Log (identity check)",
+      "position": [
+        -396,
+        352
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// v2.6 (A-13): hashes are written by row_number, so confirm right before the write that every\n// target row is still the row Chain Tail hashed (rows can shift if the Audit Log Archiver deletes\n// its top block during a run). Any mismatch, or a target that already carries a hash = write NOTHING\n// and fail loud (errorWorkflow); the next scheduled run re-reads and retries.\nconst fresh={};\nfor(const it of $('Re-read Audit Log (identity check)').all()){\n  const r=it.json; if(r.row_number!=null) fresh[Number(r.row_number)]=r;\n}\nconst ups=$('Chain Tail').all().map(i=>i.json).filter(j=>!j._status);\nconst bad=[];\nfor(const u of ups){\n  const r=fresh[Number(u.row_number)];\n  if(!r || String(r.timestamp)!==String(u.timestamp) || String(r.execution_id)!==String(u.execution_id)\n     || String(r.event_type)!==String(u.event_type) || String(r.chain_hash||'').trim()!=='') bad.push(u.row_number);\n}\nif(bad.length){\n  throw new Error('Re-Chainer v2.6: target rows changed between read and write (rows '+bad.slice(0,10).join(',')+\n    (bad.length>10?' ...':'')+'). No hashes written; the next run re-reads and retries.');\n}\nreturn ups.map(u=>({json:{row_number:Number(u.row_number), chain_hash:u.chain_hash}}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -236,
+        352
+      ],
+      "id": "00000000-0000-4000-8000-da1178a15da9",
+      "name": "Confirm Row Identity"
+    }
+  ],
+  "connections": {
+    "Cron (2h, 08-22 PT)": {
+      "main": [
+        [
+          {
+            "node": "Read Master Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual": {
+      "main": [
+        [
+          {
+            "node": "Read Master Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Master Switch": {
+      "main": [
+        [
+          {
+            "node": "Master Switch OFF?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Master Switch OFF?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Read Lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Lock": {
+      "main": [
+        [
+          {
+            "node": "Lock Free?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lock Free?": {
+      "main": [
+        [
+          {
+            "node": "If Lock Free",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Lock Free": {
+      "main": [
+        [
+          {
+            "node": "Acquire Lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acquire Lock": {
+      "main": [
+        [
+          {
+            "node": "Read Row Count (A:A)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Audit Log": {
+      "main": [
+        [
+          {
+            "node": "Chain Tail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chain Tail": {
+      "main": [
+        [
+          {
+            "node": "Is Status?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Status?": {
+      "main": [
+        [
+          {
+            "node": "Write Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Re-read Audit Log (identity check)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Status": {
+      "main": [
+        [
+          {
+            "node": "Halt?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Halt?": {
+      "main": [
+        [
+          {
+            "node": "Halt Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release Lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Halt Alert": {
+      "main": [
+        [
+          {
+            "node": "Release Lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Chain Hash (RAW)": {
+      "main": [
+        [
+          {
+            "node": "Release Lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Row Count (A:A)": {
+      "main": [
+        [
+          {
+            "node": "Read Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read Audit Log (identity check)": {
+      "main": [
+        [
+          {
+            "node": "Confirm Row Identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Row Identity": {
+      "main": [
+        [
+          {
+            "node": "Write Chain Hash (RAW)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

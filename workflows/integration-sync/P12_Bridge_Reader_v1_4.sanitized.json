@@ -1,0 +1,523 @@
+{
+  "id": "pf5e2be4bdda92b8",
+  "name": "P12 – Bridge Reader v1.4 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "55 */2 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1408,
+        80
+      ],
+      "id": "00000000-0000-4000-8000-7f1178a513f9",
+      "name": "Every 2h at :55"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -1200,
+        80
+      ],
+      "id": "00000000-0000-4000-8000-b91c9d4025a0",
+      "name": "Read Bridge Sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }\nconst out=[];\nfor(const it of $input.all()){\n  const r=it.json;\n  // v1.3: also pick up rows the previous run marked push_failed. v1.2 recorded a failed push\n  // durably and distinctly - which was the point - but nothing ever retried them, so a\n  // legal/tax notification lost to a Telegram blip stayed lost and only a human reading the\n  // sheet would find it. The Google Task already exists for those rows, so the retry path\n  // skips task creation and goes straight to the push.\n  // v1.4: retries are now COUNTED and capped. v1.3 retried a failing row every 2h forever with\n  // no escalation, so a permanently broken push looked identical to one that had not been tried\n  // yet — visible only to someone reading the sheet.\n  // The count is encoded in the status (`push_failed:N`) rather than in a new column: Bridge\n  // Purge is the only other consumer and it skips anything that is not 'processed', so the\n  // compound value passes through it untouched. Verified before choosing this shape.\n  const PUSH_CAP = 6;   // 6 attempts x 2h cadence = ~12h of trying before giving up\n  const st=String(r.status||'').trim();\n  const m = st.match(/^push_failed(?::(\\d+))?$/);\n  const attempts = m ? (parseInt(m[1]||'1',10)) : 0;\n  if(st!=='new' && !m) continue;\n  // At the cap the row is abandoned and must NOT be picked up again; Shape Update (Push Failed)\n  // rewrites it to push_abandoned, and this guard stops a stale one from looping in the meantime.\n  if(m && attempts >= PUSH_CAP) continue;\n  const isRetry = !!m;\n  const type=String(r.obligation_type||'').toLowerCase();\n  const amount=r.amount!=='' && r.amount!==undefined && r.amount!==null ? ('$'+r.amount) : '';\n  const overdue=r.due_date && new Date(r.due_date) < new Date() ? ' [OVERDUE]' : '';\n  const title=(type.toUpperCase()||'DOC')+': '+(r.doc_title||'obligation')+(amount?' — '+amount:'')+overdue;\n  const notes='From physical mail. Correspondent: '+(r.correspondent||'')+'. Due: '+(r.due_date||'n/a')+'. Bridge event '+r.event_id+', doc '+r.doc_id+'.';\n  const due_iso=r.due_date? new Date(r.due_date+'T12:00:00').toISOString() : '';\n  // A push_failed row only ever got that status because a push was owed and failed.\n  const push=isRetry ? true : (type==='legal'||type==='tax');\n  const tg=(isRetry?'\\u{1F501} <i>retry</i> ':'')+'📬 <b>Physical mail obligation</b>'+overdue+'\\n<b>'+esc(type.toUpperCase())+'</b>: '+esc(r.doc_title)+'\\nDue: <b>'+esc(r.due_date||'n/a')+'</b>'+(amount?' — <b>'+esc(amount)+'</b>':'')+'\\nFrom: '+esc(r.correspondent||'');\n  out.push({ json:{ ...r, _retry:isRetry, _attempts:attempts, _task_title:title, _task_notes:notes, _due_iso:due_iso, _push:push, _tg_text:tg } });\n}\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1008,
+        80
+      ],
+      "id": "00000000-0000-4000-8000-d43bb3dcabbe",
+      "name": "Filter New"
+    },
+    {
+      "parameters": {
+        "task": "<OPAQUE_ID>",
+        "title": "={{ $json._task_title }}",
+        "additionalFields": {
+          "dueDate": "={{ $json._due_iso }}",
+          "notes": "={{ $json._task_notes }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleTasks",
+      "typeVersion": 1,
+      "position": [
+        -800,
+        80
+      ],
+      "id": "00000000-0000-4000-8000-9868e1bb9587",
+      "name": "Create Google Task",
+      "credentials": {
+        "googleTasksOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "googleTasksOAuth2Api (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const src=$('Filter New').itemMatching($itemIndex).json;\nreturn { json:{ event_id: src.event_id, status:'processed', processed_at: new Date().toISOString().slice(0,16).replace('T',' ') } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -608,
+        80
+      ],
+      "id": "00000000-0000-4000-8000-7b46f9e99e3f",
+      "name": "Shape Update"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "event_id"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -400,
+        80
+      ],
+      "id": "00000000-0000-4000-8000-0f8c600e65bc",
+      "name": "Mark Processed",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-4372624f292d",
+              "leftValue": "={{ $('Filter New').itemMatching($itemIndex).json._push }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -208,
+        80
+      ],
+      "id": "00000000-0000-4000-8000-02eed0ec656e",
+      "name": "Push?"
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "={{ $('Filter New').itemMatching($itemIndex).json._tg_text }}",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-d2da7a08be81",
+      "name": "Telegram Push",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const src=$('Filter New').itemMatching($itemIndex).json;\n// Increment the attempt counter, and at the cap stop retrying rather than looping forever.\nconst PUSH_CAP = 6;\nconst n = (Number(src._attempts) || 0) + 1;\nconst abandoned = n >= PUSH_CAP;\nreturn { json:{\n  event_id: src.event_id,\n  status: abandoned ? 'push_abandoned' : ('push_failed:' + n),\n  processed_at: new Date().toISOString().slice(0,16).replace('T',' '),\n  _abandoned: abandoned, _attempts: n,\n  _doc_title: src.doc_title || '', _obligation_type: src.obligation_type || '',\n  _correspondent: src.correspondent || ''\n} };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -608,
+        280
+      ],
+      "id": "00000000-0000-4000-8000-8e36d0a17bfc",
+      "name": "Shape Update (Push Failed)"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-533d3676fffa",
+              "leftValue": "={{ $json._retry }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -970,
+        80
+      ],
+      "id": "00000000-0000-4000-8000-5ad651b0e550",
+      "name": "Retry?"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Escalation at the cap must be DURABLE, not another Telegram send — the cap was reached\n// precisely because Telegram was failing. Writing to _ErrorReports lets the Error Backlog Reader\n// deliver it once the channel recovers, instead of pretending we can shout down a dead line.\nconst rows = $input.all().map(function(i){ return i.json||{}; }).filter(function(j){ return j._abandoned; });\nreturn rows.map(function(j){\n  return { json: {\n    report_id: String(Date.now()) + '_bridgeabandon_' + j.event_id,\n    workflow_name: 'P12 - Bridge Reader',\n    node_name: 'Telegram Push',\n    error_message: 'GAVE UP after ' + j._attempts + ' attempts on a ' +\n      (j._obligation_type || 'physical mail') + ' notification: \"' + String(j._doc_title).slice(0,80) +\n      '\" from ' + String(j._correspondent).slice(0,50) + '. The Google Task EXISTS; only the ' +\n      'notification never reached Operator. Bridge event ' + j.event_id + ', status push_abandoned.',\n    occurred_at: new Date().toISOString(),\n    disposition: 'pending',\n    disposition_at: ''\n  }};\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -408,
+        480
+      ],
+      "id": "00000000-0000-4000-8000-10f66cc61da1",
+      "name": "Build Abandon Report"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 100000001,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "report_id": "={{ $json['report_id'] }}",
+            "workflow_name": "={{ $json['workflow_name'] }}",
+            "node_name": "={{ $json['node_name'] }}",
+            "error_message": "={{ $json['error_message'] }}",
+            "occurred_at": "={{ $json['occurred_at'] }}",
+            "disposition": "={{ $json['disposition'] }}",
+            "disposition_at": "={{ $json['disposition_at'] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "report_id",
+              "displayName": "report_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "node_name",
+              "displayName": "node_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "occurred_at",
+              "displayName": "occurred_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "disposition",
+              "displayName": "disposition",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "disposition_at",
+              "displayName": "disposition_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -208,
+        480
+      ],
+      "id": "00000000-0000-4000-8000-f9dda91ac807",
+      "name": "Record Abandoned Push",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 2h at :55": {
+      "main": [
+        [
+          {
+            "node": "Read Bridge Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Bridge Sheet": {
+      "main": [
+        [
+          {
+            "node": "Filter New",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter New": {
+      "main": [
+        [
+          {
+            "node": "Retry?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Google Task": {
+      "main": [
+        [
+          {
+            "node": "Push?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Update": {
+      "main": [
+        [
+          {
+            "node": "Mark Processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Push?": {
+      "main": [
+        [
+          {
+            "node": "Telegram Push",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Shape Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Push": {
+      "main": [
+        [
+          {
+            "node": "Shape Update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Shape Update (Push Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Update (Push Failed)": {
+      "main": [
+        [
+          {
+            "node": "Mark Processed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Abandon Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry?": {
+      "main": [
+        [
+          {
+            "node": "Push?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Google Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Abandon Report": {
+      "main": [
+        [
+          {
+            "node": "Record Abandoned Push",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

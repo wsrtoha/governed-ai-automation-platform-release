@@ -1,0 +1,1984 @@
+{
+  "id": "pfcef908cfa75076",
+  "name": "P12 – Document Sensitivity Classifier v1.13.5 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 6
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -18160,
+        736
+      ],
+      "id": "00000000-0000-4000-8000-02db77437f89",
+      "name": "Every 6 min"
+    },
+    {
+      "parameters": {
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "tags__id__none",
+              "value": "1,2,3"
+            },
+            {
+              "name": "page_size",
+              "value": "1"
+            },
+            {
+              "name": "ordering",
+              "value": "added"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -17952,
+        736
+      ],
+      "id": "00000000-0000-4000-8000-1831b801945a",
+      "name": "Get Next Untagged Doc",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-a7ba11b67bd1",
+              "leftValue": "={{ $json.count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -17760,
+        736
+      ],
+      "id": "00000000-0000-4000-8000-b7b194eb2335",
+      "name": "Any New Doc?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const doc=$json.results[0];\nconst title=(doc.title||'');\n// scanner-default detection: Brother scanner pattern BRWD... or purely numeric/na\nconst isScannerDefault = /^BRWD[0-9A-F]+_/i.test(title) || /^[0-9_]+$/.test(title) || title.trim()==='';\nconst hasCorrespondent = (doc.correspondent!==null && doc.correspondent!==undefined);\nreturn [{ json:{\n  doc_id: doc.id,\n  title: title,\n  is_scanner_default: isScannerDefault,\n  has_correspondent: hasCorrespondent,\n  ocr: (doc.content||'').slice(0, 6000),\n  ocr_len: (doc.content||'').length\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -17552,
+        736
+      ],
+      "id": "00000000-0000-4000-8000-ea1f6d7997aa",
+      "name": "Extract Doc"
+    },
+    {
+      "parameters": {
+        "jsCode": "const t=($json.ocr||'').toLowerCase();\nconst S=[/\\bdiagnos/,/\\bmedical\\b/,/\\bpatient\\b/,/\\bprescription\\b/,/\\blab result/,/\\bhealth\\b/,/\\bpharmacy\\b/,/\\battorney\\b/,/\\blawsuit\\b/,/\\bsubpoena\\b/,/\\bcourt\\b/,/child support/,/\\bcustody\\b/,/\\bimmigration\\b/,/\\bpassport\\b/,/social security number/,/\\bplaintiff\\b/,/\\bdefendant\\b/];\nconst hit=S.some(rx=>rx.test(t));\nreturn [{ json:{ ...$json, keyword_sensitive: hit } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -17360,
+        736
+      ],
+      "id": "00000000-0000-4000-8000-047139eb7cf5",
+      "name": "Keyword Short-Circuit"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-982b670883e4",
+              "leftValue": "={{ $json.keyword_sensitive }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -17152,
+        736
+      ],
+      "id": "00000000-0000-4000-8000-10279c9b31fb",
+      "name": "Keyword Sensitive?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://<LOCAL_SERVICE>/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model:'qwen2.5:7b-instruct-q4_K_M',stream:false,format:'json',keep_alive:'30m',options:{temperature:0.1,num_ctx:4096},prompt:\"You are a document classifier and namer. Classify this ONE document. The category field MUST be exactly one string from this set: MEDICAL, LEGAL, FINANCIAL, ROUTINE. Never return an array. Rules: if ambiguous between a sensitive class (MEDICAL/LEGAL/FINANCIAL) and ROUTINE, set ambiguous_flag=true and pick the sensitive class. For suggested_title: produce a clean concise filename capturing WHO and WHAT. CRITICAL: do NOT include any date or date prefix in suggested_title. No slashes or special filesystem characters. For correspondent extraction: the SENDER organization that ISSUED the document (letterhead, signature block, billing header, remit-to). For bills/invoices/statements: the issuing organization. Reconstruct from garbled OCR fragments if recognizable. Provide correspondent_candidates: an ARRAY of 1-3 name variants for the sender, best guess first \\u2014 include the fullest form you can see, plus shorter variants if the document shows several forms. KNOWN CORRESPONDENTS: a list of already-known organizations follows. If the sender IS one of these (same real-world organization, even partially shown or abbreviated), your FIRST candidate must be EXACTLY that known name, character for character. Provide doc_description: ONE short sentence describing what this document is (e.g. 'Monthly utility billing statement', 'Property tax payment notice'). STRICT: (1) prefer ORGANIZATION over person. (2) NEVER the recipient. (3) NEVER 'Operator Operator'. (4) law firm = firm name. (5) empty candidates array ONLY if no issuing organization is mentioned at all. Also extract OBLIGATION: does this document state an obligation requiring the recipient's ACTION (a bill to pay, tax due, legal response deadline, insurance action deadline)? obligation_type: one of tax, bill, legal, insurance, none. due_date: the action deadline in YYYY-MM-DD format if stated, else empty string. amount: the amount due as a plain number if stated, else empty string. requires_action: false if the document shows the obligation is already handled — look for AUTOPAY / WILL BE DEBITED / automatic payment, paid in full, payment received, zero balance due — otherwise true when a real deadline exists. action_reason: one short phrase explaining the requires_action decision. Return JSON keys: category, confidence (0.0-1.0), ambiguous_flag (boolean), reasoning, suggested_title (NO date), correspondent_candidates (array of strings), doc_description (string), obligation_type, due_date, amount, requires_action, action_reason. KNOWN CORRESPONDENT LIST: \" + $json.corr_list_text + '\\nDOCUMENT TEXT: ' + $json.ocr}) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -16960,
+        848
+      ],
+      "id": "00000000-0000-4000-8000-d5d631493dec",
+      "name": "Classify (Ollama)",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "function firstIfArray(v){ return Array.isArray(v) ? (v.length?v[0]:'') : v; }\nfunction sanitize(s){ return String(s||'').replace(/[\\/\\\\:*?\"<>|]/g,' ').replace(/\\s+/g,' ').trim().slice(0,100); }\n// normalize for fuzzy: uppercase, Cyrillic lookalikes->Latin, strip punct\nconst CYR={'А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','У':'Y','Х':'X','а':'a','в':'b','е':'e','к':'k','м':'m','н':'h','о':'o','р':'p','с':'c','т':'t','у':'y','х':'x'};\nfunction norm(s){ return String(s||'').split('').map(ch=>CYR[ch]||ch).join('').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').replace(/\\s+/g,' ').trim(); }\nfunction tokens(s){ const STOP=new Set(['OF','THE','AND','A','INC','LLC','LLP','NA','CO','CORP','COMPANY']); return norm(s).split(' ').filter(t=>t && !STOP.has(t)); }\nfunction tokEq(a,b){ if(a===b) return true; if(a.length>3 && b.length>3){ if(a.startsWith(b)||b.startsWith(a)) return Math.abs(a.length-b.length)<=2; } return false; }\nfunction jaccardFuzzy(A,B){ const a=[...A], b=[...B]; let common=0; const used=new Set();\n  for(const x of a){ for(let j=0;j<b.length;j++){ if(!used.has(j)&&tokEq(x,b[j])){ common++; used.add(j); break; } } }\n  const union=a.length+b.length-common; return union===0?0:common/union; }\nlet cat='LEGAL', conf=0.0, amb=true, title='', corr='', reason='parse-failsafe';\nlet corr_candidates=[], doc_description='';\nlet obligation_type='none', due_date='', ob_amount='', requires_action=false, action_reason='';\ntry{\n  const o=JSON.parse($json.response);\n  cat=String(firstIfArray(o.category)||'').toUpperCase();\n  conf=parseFloat(firstIfArray(o.confidence)); if(isNaN(conf)) conf=0.0;\n  amb=(firstIfArray(o.ambiguous_flag)===true);\n  title=sanitize(firstIfArray(o.suggested_title));\n  let rawCands=Array.isArray(o.correspondent_candidates)?o.correspondent_candidates:(o.correspondent?[o.correspondent]:[]);\n  corr_candidates=rawCands.map(x=>sanitize(x)).filter(x=>x && !/Operator\\s*Operator/i.test(x)).slice(0,3);\n  corr=corr_candidates[0]||'';\n  doc_description=sanitize(firstIfArray(o.doc_description)||'').slice(0,150);\n  obligation_type=String(firstIfArray(o.obligation_type)||'none').toLowerCase();\n  if(!['tax','bill','legal','insurance','none'].includes(obligation_type)) obligation_type='none';\n  due_date=String(firstIfArray(o.due_date)||'').trim();\n  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(due_date)) due_date='';\n  // v1.13.3 (D-40): the shape check alone let impossible dates through (2027-02-30), and the\n  // Postgres insert then rolled them into a real but different date (2027-03-01 / 03-02, depending\n  // on column type and timezone) - a task due on a day the letter never stated. A date is accepted\n  // only if it survives a UTC round trip unchanged; otherwise it is treated as missing, so the\n  // Obligation Gate sees no date and queues nothing.\n  else { const _d=new Date(due_date+'T00:00:00Z'); if(isNaN(_d.getTime()) || _d.toISOString().slice(0,10)!==due_date){ console.log('[P12 DSC] D-40 rejected impossible due_date', due_date); due_date=''; } }\n  ob_amount=String(firstIfArray(o.amount)||'').replace(/[^0-9.]/g,'');\n  requires_action=(firstIfArray(o.requires_action)===true);\n  action_reason=sanitize(firstIfArray(o.action_reason)||'').slice(0,120);\n  reason=String(firstIfArray(o.reasoning)||'');\n  if(!['MEDICAL','LEGAL','FINANCIAL','ROUTINE'].includes(cat)){ cat='LEGAL'; amb=true; reason='invalid-category-failsafe'; }\n}catch(e){ cat='LEGAL'; conf=0.0; amb=true; reason='json-parse-error-failsafe'; }\n// FUZZY BACKSTOP: match extracted corr against known list; on match, snap to canonical name\nlet corr_matched_id=null;\nlet corr_match_layer='';\nif(corr){\n  const cmap=$('Attach Corr List').item.json.corr_map||[];\n  // LAYER 1 - ALIAS dictionary (deterministic, live-observed variants -> canonical id)\n  const ALIAS={};\n  for(const r of ($('Attach Corr List').item.json.alias_rows||[])){ ALIAS[String(r.alias_text)]=Number(r.canonical_id); }\n  // normalize ALIAS keys through the same tokens() pipeline as the lookup key (keeps them in sync)\n  const ALIAS_NORM={};\n  for(const k of Object.keys(ALIAS)){ ALIAS_NORM[tokens(k).join(' ')]=ALIAS[k]; }\n  const normKey=tokens(corr).join(' ');\n  if(ALIAS_NORM[normKey]!==undefined){\n    const target=cmap.find(c=>c.id===ALIAS_NORM[normKey]);\n    if(target){ corr=target.name; corr_matched_id=target.id; corr_match_layer='alias'; }\n  }\n  const ct=tokens(corr);\n  let best=null, bestScore=0;\n  if(!corr_matched_id){\n  for(const c of cmap){ const s=jaccardFuzzy(ct, tokens(c.name)); if(s>bestScore){ bestScore=s; best=c; } }\n  if(best && bestScore>=0.8){ corr=best.name; corr_matched_id=best.id; corr_match_layer='jaccard'; }\n  else if(ct.length>=2){\n    // CONTAINMENT rule: extracted tokens all inside ONE known name -> snap to it,\n    // UNLESS the extracted name IS itself an exact known correspondent (different entity protection)\n    const normCorr=tokens(corr).join(' ');\n    const isExactKnown=cmap.some(c=>tokens(c.name).join(' ')===normCorr);\n    if(!isExactKnown){\n      const containers=cmap.filter(c=>{ const kt=tokens(c.name); return ct.every(t=>kt.some(k=>tokEq(t,k))); });\n      if(containers.length===1){ corr=containers[0].name; corr_matched_id=containers[0].id; corr_match_layer='containment'; }\n      // if 0 or 2+ containers: ambiguous -> Layer 3 (nano) decides downstream\n    }\n  }\n  }\n}\nconst ex=$('Extract Doc').item.json;\nconst kwLocked = $json.keyword_locked===true || ($('Keyword Short-Circuit').item.json.keyword_sensitive===true);\nconst CONF_MIN=0.7;\nlet bucket, tag_id;\nif(kwLocked){ bucket='sensitive'; tag_id=1; }\nelse{\n  const isRoutine=(cat==='ROUTINE' && amb===false && conf>=CONF_MIN);\n  bucket=isRoutine?'routine':(amb||conf<CONF_MIN?'review':'sensitive');\n  tag_id=bucket==='routine'?2:(bucket==='review'?3:1);\n}\n// v1.13.3 (12.15 RULING-0002 R1'): egress_class decides what may leave the local stack.\n// 'full' ONLY for a confident FINANCIAL/ROUTINE letter with no medical/legal keyword hit; everything else\n// (MEDICAL, LEGAL, keyword lock, review, low confidence, unknown category) is 'generic'.\nconst egress_class = (!kwLocked && (cat==='FINANCIAL' || cat==='ROUTINE') && amb===false && conf>=CONF_MIN && bucket!=='review') ? 'full' : 'generic';\nconst CONF_NAME=0.7;\nconst write_title=(ex.is_scanner_default===true && conf>=CONF_NAME && title.length>0);\nconst write_corr=(ex.has_correspondent===false && corr.length>0);\nreturn [{ json:{\n  doc_id:ex.doc_id, category:(kwLocked?'SENSITIVE_KEYWORD_LLM_NAMED':cat), confidence:conf, ambiguous_flag:amb, bucket, tag_id,\n  suggested_title:title, correspondent:corr, corr_matched_id, corr_match_layer,\n  corr_candidates,\n  doc_description:(bucket==='sensitive' ? (doc_description ? 'Official document ('+cat.toLowerCase()+'-related)' : '') : doc_description),\n  obligation_type, due_date, ob_amount, requires_action, action_reason,\n  // R4: no nano call unless egress_class is 'full'; otherwise matching stays local (alias + fuzzy).\n  needs_nano:(corr.length>0 && !corr_matched_id && egress_class==='full'),\n  egress_class,\n  reasoning:reason,\n  write_title, write_corr,\n  title_before:ex.title, is_scanner_default:ex.is_scanner_default, has_correspondent:ex.has_correspondent\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -16752,
+        848
+      ],
+      "id": "00000000-0000-4000-8000-e9fd5fbf41b3",
+      "name": "Parse + Fail-Safe"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ex=$('Extract Doc').item.json;\nconst kwLocked = $('Keyword Short-Circuit').item.json.keyword_sensitive===true;\nconst bucket = kwLocked ? 'sensitive' : 'review';\nconst tag_id = kwLocked ? 1 : 3;\nreturn [{ json:{ doc_id: ex.doc_id, category: kwLocked?'SENSITIVE_KEYWORD':'UNKNOWN', confidence:0.0, ambiguous_flag:true, bucket, tag_id, suggested_title:'', correspondent:'', egress_class:'generic', reasoning:'ollama-error-failsafe'+(kwLocked?'-keyword-locked':''), write_title:false, write_corr:false, title_before:ex.title, is_scanner_default:ex.is_scanner_default, has_correspondent:ex.has_correspondent } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -16752,
+        1024
+      ],
+      "id": "00000000-0000-4000-8000-5edada441b76",
+      "name": "Ollama Error Fail-Safe"
+    },
+    {
+      "parameters": {
+        "jsCode": "// class decided deterministically; LLM used ONLY for title/correspondent extraction\nreturn [{ json:{ ...$json, keyword_locked:true } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -16960,
+        608
+      ],
+      "id": "00000000-0000-4000-8000-80d0b816fd8d",
+      "name": "Keyword -> Sensitive"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json._tag_body }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -16448,
+        832
+      ],
+      "id": "00000000-0000-4000-8000-14ae309c5374",
+      "name": "Apply Tag (Paperless)",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "console.log('[P12 Classifier]', JSON.stringify({doc:$json.doc_id, bucket:$json.bucket, cat:$json.category, conf:$json.confidence, title:$json.suggested_title}));\nreturn [{json:$json}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -14032,
+        1056
+      ],
+      "id": "00000000-0000-4000-8000-92e5306ceb73",
+      "name": "Log Result"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = JSON.stringify({\n  documents: [ $json.doc_id ],\n  method: 'add_tag',\n  parameters: { tag: $json.tag_id }\n});\nreturn [{ json: { ...$json, _tag_body: body } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -16656,
+        832
+      ],
+      "id": "00000000-0000-4000-8000-4d8aa4d7da3f",
+      "name": "Build Tag Body"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-bdb4eafca3a9",
+              "leftValue": "={{ $('Build Patch Body').item.json.write_title }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -16160,
+        832
+      ],
+      "id": "00000000-0000-4000-8000-69592a348202",
+      "name": "Should Autoname?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const j=$('Build Tag Body').item.json;\nconst body={};\nif(j.write_title===true && j.suggested_title && j.suggested_title.length>0){ body.title=j.suggested_title; }\nconst patch_body=JSON.stringify(body);\nreturn [{ json:{ ...j, _patch_body:patch_body, _did_patch:(Object.keys(body).length>0) } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -16144,
+        1056
+      ],
+      "id": "00000000-0000-4000-8000-2d1064fc38fc",
+      "name": "Build Patch Body"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ '<REDACTED_URL>' + $json.doc_id + '/' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-CSRFToken",
+              "value": "={{ $json._csrf }}"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $json._cookie }}"
+            },
+            {
+              "name": "Referer",
+              "value": "<REDACTED_URL>"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json._patch_body }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -15712,
+        752
+      ],
+      "id": "00000000-0000-4000-8000-78a346d69f15",
+      "name": "Autoname PATCH",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "function h(s){ s=String(s||''); let hash=5381; for(let i=0;i<s.length;i++){ hash=((hash<<5)+hash+s.charCodeAt(i))>>>0; } return hash.toString(16).padStart(8,'0'); }\nconst d=$('Build Patch Body').item.json;\nconst rec={\n  ts:new Date().toISOString(),\n  doc_id:d.doc_id,\n  op:'autoname',\n  title_before_hash:h(d.title_before),\n  title_after_hash:h(d.suggested_title),\n  wrote_title:d.write_title===true,\n  correspondent_intended_hash:h(d.correspondent),\n  confidence:d.confidence,\n  auto:true\n};\nconsole.log('[P12 Autoname Audit]', JSON.stringify(rec));\nreturn [{ json: rec }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -15264,
+        1024
+      ],
+      "id": "00000000-0000-4000-8000-a359ae8e5350",
+      "name": "Audit Emit (local)"
+    },
+    {
+      "parameters": {
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -15936,
+        608
+      ],
+      "id": "00000000-0000-4000-8000-29d897b27f03",
+      "name": "Get CSRF Cookie",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const resp=$json;\n// find set-cookie header (n8n fullResponse puts headers in $json.headers)\nlet setCookie = (resp.headers && (resp.headers['set-cookie']||resp.headers['Set-Cookie'])) || '';\nif(Array.isArray(setCookie)) setCookie=setCookie.join('; ');\nlet csrf='';\nconst m=/csrftoken=([^;]+)/.exec(setCookie);\nif(m) csrf=m[1];\nconst d=$('Build Patch Body').item.json;\nreturn [{ json:{ ...d, _csrf:csrf, _cookie:'csrftoken='+csrf } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -15712,
+        608
+      ],
+      "id": "00000000-0000-4000-8000-53af346c24da",
+      "name": "Extract CSRF"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-03df972d9bdc",
+              "leftValue": "={{ $('Build Patch Body').item.json.write_corr }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -15536,
+        928
+      ],
+      "id": "00000000-0000-4000-8000-b5db4fa7b1fa",
+      "name": "Corr Needed?"
+    },
+    {
+      "parameters": {
+        "url": "={{ '<REDACTED_URL>' + encodeURIComponent($('Final Corr Name').item.json.correspondent) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -14912,
+        704
+      ],
+      "id": "00000000-0000-4000-8000-b92086e56399",
+      "name": "Search Correspondent",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-7bc3ed39ec27",
+              "leftValue": "={{ $json.count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -14736,
+        704
+      ],
+      "id": "00000000-0000-4000-8000-2685af89e12e",
+      "name": "Corr Exists?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const corr_id=$json.results[0].id;\nconst d=$('Final Corr Name').item.json;\nconst c=$('Extract CSRF').item.json;\nreturn [{ json:{ doc_id:d.doc_id, corr_id, _csrf:c._csrf, _cookie:c._cookie, corr_body:JSON.stringify({correspondent:corr_id}) } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -14608,
+        480
+      ],
+      "id": "00000000-0000-4000-8000-6995e56f6185",
+      "name": "Use Existing Corr ID"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-CSRFToken",
+              "value": "={{ $('Extract CSRF').item.json._csrf }}"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $('Extract CSRF').item.json._cookie }}"
+            },
+            {
+              "name": "Referer",
+              "value": "<REDACTED_URL>"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({name: $('Final Corr Name').item.json.correspondent}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -14528,
+        736
+      ],
+      "id": "00000000-0000-4000-8000-e7d9ef89a2fc",
+      "name": "Create Correspondent",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const corr_id=$json.id;\nconst d=$('Final Corr Name').item.json;\nconst c=$('Extract CSRF').item.json;\nreturn [{ json:{ doc_id:d.doc_id, corr_id, _csrf:c._csrf, _cookie:c._cookie, corr_body:JSON.stringify({correspondent:corr_id}) } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -14352,
+        736
+      ],
+      "id": "00000000-0000-4000-8000-33506bba88c7",
+      "name": "Use New Corr ID"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ '<REDACTED_URL>' + $json.doc_id + '/' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-CSRFToken",
+              "value": "={{ $json._csrf }}"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $json._cookie }}"
+            },
+            {
+              "name": "Referer",
+              "value": "<REDACTED_URL>"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.corr_body }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -14176,
+        672
+      ],
+      "id": "00000000-0000-4000-8000-eea925c42dd7",
+      "name": "Patch Correspondent",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list"
+        },
+        "table": {
+          "__rl": true,
+          "value": "p12_autoname_audit",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ts": "={{ $json.ts }}",
+            "doc_id": "={{ $json.doc_id }}",
+            "op": "={{ $json.op }}",
+            "title_before_hash": "={{ $json.title_before_hash }}",
+            "title_after_hash": "={{ $json.title_after_hash }}",
+            "wrote_title": "={{ $json.wrote_title }}",
+            "correspondent_intended_hash": "={{ $json.correspondent_intended_hash }}",
+            "confidence": "={{ $json.confidence }}",
+            "auto": "={{ $json.auto }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -15056,
+        912
+      ],
+      "id": "00000000-0000-4000-8000-4ec51707c8c4",
+      "name": "Write Audit (Postgres)",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -16560,
+        528
+      ],
+      "id": "00000000-0000-4000-8000-5d0a1dabf2dc",
+      "name": "Get Correspondent List",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ex=$('Extract Doc').item.json;\nconst corrs=($('Get Correspondent List').item.json.results||[]).map(c=>({id:c.id,name:c.name}));\nconst corr_list_text=corrs.map(c=>c.name).join('; ');\n// alias rows: Postgres node emits one item per row\nconst alias_rows=$input.all().map(i=>i.json).filter(r=>r.alias_text!==undefined);\nreturn [{ json:{ ...ex, corr_map:corrs, corr_list_text, alias_rows } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -16160,
+        528
+      ],
+      "id": "00000000-0000-4000-8000-0cab4f33251f",
+      "name": "Attach Corr List"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-869a1daba131",
+              "leftValue": "={{ $('Build Patch Body').item.json.needs_nano }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -15456,
+        592
+      ],
+      "id": "00000000-0000-4000-8000-c9a3cd3025df",
+      "name": "Needs Nano?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model:'gpt-5.4-nano', response_format:{type:'json_object'}, messages:[{role:'system',content:\"You match organization names for a document-filing system. You get: a short description of a document, 1-3 candidate names for its SENDER (extracted by a local model that read the full document), and a list of KNOWN correspondents. Decide which KNOWN correspondent this sender is, considering abbreviations, partial names, and different official names of the same office (e.g. 'Tax Office' vs 'County Tax Collector' = the same office). Reply STRICT JSON: {\\\"match\\\": \\\"<EXACT known name, character for character>\\\"} or {\\\"match\\\": \\\"NEW\\\"} if the sender is genuinely not in the list. No other text.\"},{role:'user',content:'DOCUMENT: ' + ($('Build Patch Body').item.json.doc_description||'(no description)') + '\\nSENDER CANDIDATES: ' + (($('Build Patch Body').item.json.corr_candidates||[]).join(' | ')||$('Build Patch Body').item.json.correspondent) + '\\nKNOWN LIST:\\n' + (function(){ let rows=[]; try { rows=$('Load Full Correspondents').all(); } catch(e) { rows=[]; } const full=new Set(rows.map(i=>String((i.json||{}).correspondent||'').trim().toLowerCase()).filter(Boolean)); return ($('Attach Corr List').item.json.corr_map||[]).filter(c=>full.has(String(c.name).trim().toLowerCase())).map(c=>c.name).join('\\n'); })()}]}) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -15232,
+        512
+      ],
+      "id": "00000000-0000-4000-8000-8140099f58db",
+      "name": "Nano Match",
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "OpenAI API (placeholder)"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const d=$('Build Patch Body').item.json;\nconst cmap=$('Attach Corr List').item.json.corr_map||[];\nlet corr=d.correspondent, corr_matched_id=null, layer='nano-new';\ntry{\n  const content=$json.choices[0].message.content;\n  const o=JSON.parse(content);\n  const m=String(o.match||'').trim();\n  if(m && m!=='NEW'){\n    const hit=cmap.find(c=>c.name===m);\n    if(hit){ corr=hit.name; corr_matched_id=hit.id; layer='nano'; }\n    // guard: nano returned a name NOT in list -> treat as NEW (no blind trust)\n  }\n}catch(e){ /* nano failed -> proceed as NEW */ }\nconsole.log('[P12 Nano Match]', JSON.stringify({extracted:d.correspondent, result:corr, id:corr_matched_id, layer}));\nreturn [{ json:{ ...d, correspondent:corr, corr_matched_id, corr_match_layer:layer } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -15008,
+        512
+      ],
+      "id": "00000000-0000-4000-8000-1b61d918afcc",
+      "name": "Apply Nano Result"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT alias_text, canonical_id FROM p12_corr_alias;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -16352,
+        528
+      ],
+      "id": "00000000-0000-4000-8000-4f8aa4cf3080",
+      "name": "Load Alias Table",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT enabled FROM p12_master_switch WHERE id=1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -16656,
+        736
+      ],
+      "id": "00000000-0000-4000-8000-a197e8a0ecd9",
+      "name": "Master Switch Check",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-e16cd898cebd",
+              "leftValue": "={{ $json.enabled }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -16496,
+        736
+      ],
+      "id": "00000000-0000-4000-8000-82474cc31e42",
+      "name": "Enabled?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT correspondent_id, policy FROM p12_bridge_sender_rules;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -14800,
+        992
+      ],
+      "id": "00000000-0000-4000-8000-b568f92486e5",
+      "name": "Load Sender Rules",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "let d;\ntry{ d=$('Final Corr Name').item.json; }catch(e){ d=$('Build Patch Body').item.json; }\nconst rules=$input.all().map(i=>i.json).filter(r=>r.correspondent_id!==undefined);\n// 3-layer actionable filter\nlet create=false, reason='';\nif(d.obligation_type && d.obligation_type!=='none' && d.due_date){\n  if(d.requires_action!==true){ create=false; reason='doc-signals: '+(d.action_reason||'not actionable'); }\n  else{\n    const rid=d.corr_matched_id;\n    const rule=rules.find(r=>Number(r.correspondent_id)===Number(rid));\n    if(rule && rule.policy==='autopay_skip'){ create=false; reason='sender-rule: autopay_skip'; }\n    else{ create=true; reason='unresolved obligation'; }\n  }\n} else { create=false; reason='no obligation/date'; }\nconsole.log('[P12 Bridge Filter]', JSON.stringify({doc:d.doc_id, type:d.obligation_type, due:d.due_date, create, reason}));\nreturn [{ json:{ ...d, _bridge_create:create, _bridge_reason:reason } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -14608,
+        992
+      ],
+      "id": "00000000-0000-4000-8000-5606493dd40a",
+      "name": "Obligation Gate"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-6544cafa01d9",
+              "leftValue": "={{ $json._bridge_create }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -14400,
+        992
+      ],
+      "id": "00000000-0000-4000-8000-6a08aa4cb6c9",
+      "name": "Create Event?"
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list"
+        },
+        "table": {
+          "__rl": true,
+          "value": "p12_bridge_queue",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "doc_id": "={{ $json.doc_id }}",
+            "obligation_type": "={{ $json.obligation_type }}",
+            "due_date": "={{ $json.due_date }}",
+            "amount": "={{ $json.ob_amount===''? null : $json.ob_amount }}",
+            "correspondent": "={{ $json.egress_class === 'full' ? $json.correspondent : '' }}",
+            "doc_title": "={{ $json.egress_class === 'full' ? ($json.suggested_title || $json.title_before) : 'Sensitive document - see Paperless #' + $json.doc_id }}",
+            "requires_action": "={{ $json.requires_action }}",
+            "action_reason": "={{ $json._bridge_reason }}",
+            "egress_class": "={{ $json.egress_class === 'full' ? 'full' : 'generic' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false,
+              "removed": true
+            },
+            {
+              "id": "doc_id",
+              "displayName": "doc_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "obligation_type",
+              "displayName": "obligation_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_date",
+              "displayName": "due_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "amount",
+              "displayName": "amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "correspondent",
+              "displayName": "correspondent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "doc_title",
+              "displayName": "doc_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "requires_action",
+              "displayName": "requires_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "action_reason",
+              "displayName": "action_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sent",
+              "displayName": "sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sent_at",
+              "displayName": "sent_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "egress_class",
+              "displayName": "egress_class",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -14208,
+        912
+      ],
+      "id": "00000000-0000-4000-8000-cb26200a26b3",
+      "name": "Queue Obligation",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "jsCode": "// Coalesce final correspondent across paths (nano path carries updates; title-PATCH path strips fields -> fall back to Build Patch Body)\nconst base=$('Build Patch Body').item.json;\nconst cur=$json||{};\nconst correspondent=(typeof cur.correspondent==='string' && cur.correspondent.length>0)?cur.correspondent:base.correspondent;\nconst corr_matched_id=(cur.corr_matched_id!==undefined && cur.corr_matched_id!==null)?cur.corr_matched_id:base.corr_matched_id;\nconst corr_match_layer=cur.corr_match_layer||base.corr_match_layer||'';\nreturn [{ json:{ ...base, correspondent, corr_matched_id, corr_match_layer } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -14800,
+        528
+      ],
+      "id": "00000000-0000-4000-8000-0de67a4f1d24",
+      "name": "Final Corr Name"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list"
+        },
+        "table": {
+          "__rl": true,
+          "value": "p12_doc_egress",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "doc_id": "={{ $('Build Patch Body').item.json.doc_id }}",
+            "correspondent": "={{ $('Final Corr Name').isExecuted ? $('Final Corr Name').item.json.correspondent : ($('Build Patch Body').item.json.correspondent || '') }}",
+            "egress_class": "={{ $('Build Patch Body').item.json.egress_class || 'generic' }}"
+          },
+          "matchingColumns": [
+            "doc_id"
+          ],
+          "schema": [
+            {
+              "id": "doc_id",
+              "displayName": "doc_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "correspondent",
+              "displayName": "correspondent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "egress_class",
+              "displayName": "egress_class",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -14856,
+        1072
+      ],
+      "id": "00000000-0000-4000-8000-69e6b06fad4f",
+      "name": "Record Doc Egress Class",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT DISTINCT correspondent FROM p12_doc_egress WHERE egress_class='full' AND coalesce(correspondent,'')<>'';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -15432,
+        672
+      ],
+      "id": "00000000-0000-4000-8000-b3d9da19a9f2",
+      "name": "Load Full Correspondents",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "00000000-0000-4000-8000-01fd8ae6f46c",
+      "name": "Build Egress Failure Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -14616,
+        1292
+      ],
+      "parameters": {
+        "jsCode": "// v1.13.5 (RULING-0003 item 1 / D-50): a failure on p12_doc_egress must not be silent.\n// Durable-first: p12_error_reports row (pending), then a direct SYSTEM-bot alert, then mark alerted.\n// Ids only: doc_id and node name. No title, no correspondent. Error text G5-masked.\nfunction maskDigits(s){ return String(s||'').replace(/\\d{7,}/g,(m)=>'x'.repeat(m.length-4)+m.slice(-4)); }\nconst out=[];\nfor (const it of $input.all()) {\n  let doc='unknown';\n  try { doc=String($('Build Patch Body').first().json.doc_id); } catch(e) {}\n  const j=it.json||{};\n  const raw=(j.error && (j.error.message||j.error.description||j.error)) || j.message || 'unknown error';\n  const node=($prevNode.name==='Egress Read Failed?')?'Load Full Correspondents':'Record Doc Egress Class';\n  const msg=maskDigits(String(typeof raw==='string'?raw:JSON.stringify(raw))).slice(0,240);\n  out.push({ json:{\n    p_wf:'P12 – Document Sensitivity Classifier',\n    p_node:node,\n    p_msg:'p12_doc_egress failure on doc_id='+doc+' ('+node+'): '+msg,\n    doc_id:doc,\n    text:'⚠️ <b>DSC egress record failure</b>\\n<b>Doc:</b> #'+doc+'\\n<b>Node:</b> '+node.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'\\n<b>Error:</b> '+msg.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'\\nThe letter was still processed. Fail-closed: no full egress until fixed.'\n  }});\n  break; // one report per failing node run\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-03b68b9c5ab1",
+      "name": "Write Egress Failure Report",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -14376,
+        1292
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO p12_error_reports (workflow_name, node_name, error_message, occurred_at, disposition) VALUES ($1, $2, $3, now(), 'pending') RETURNING report_id;",
+        "options": {
+          "queryReplacement": "={{ $json.p_wf }},{{ $json.p_node }},{{ $json.p_msg }}"
+        }
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-a856686a6ba4",
+      "name": "Alert Egress Failure",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -14136,
+        1292
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "={{ $('Build Egress Failure Report').item.json.text }}",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-08a503c47ac0",
+      "name": "Mark Egress Failure Alerted",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -13896,
+        1292
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE p12_error_reports SET disposition='alerted', disposition_at=now() WHERE report_id=$1;",
+        "options": {
+          "queryReplacement": "={{ $('Write Egress Failure Report').item.json.report_id }}"
+        }
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-217c297e3995",
+      "name": "Egress Write Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -14736,
+        1292
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dsc1135-ifwc",
+              "leftValue": "={{ $json.error !== undefined && $json.error !== null && $json.error !== '' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-5907e53f8e58",
+      "name": "Egress Read Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -15312,
+        892
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dsc1135-ifrc",
+              "leftValue": "={{ $json.error !== undefined && $json.error !== null && $json.error !== '' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Get Next Untagged Doc": {
+      "main": [
+        [
+          {
+            "node": "Any New Doc?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any New Doc?": {
+      "main": [
+        [
+          {
+            "node": "Extract Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Doc": {
+      "main": [
+        [
+          {
+            "node": "Get Correspondent List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keyword Short-Circuit": {
+      "main": [
+        [
+          {
+            "node": "Keyword Sensitive?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keyword Sensitive?": {
+      "main": [
+        [
+          {
+            "node": "Keyword -> Sensitive",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classify (Ollama)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify (Ollama)": {
+      "main": [
+        [
+          {
+            "node": "Parse + Fail-Safe",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ollama Error Fail-Safe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keyword -> Sensitive": {
+      "main": [
+        [
+          {
+            "node": "Classify (Ollama)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse + Fail-Safe": {
+      "main": [
+        [
+          {
+            "node": "Build Tag Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Error Fail-Safe": {
+      "main": [
+        [
+          {
+            "node": "Build Tag Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Tag (Paperless)": {
+      "main": [
+        [
+          {
+            "node": "Build Patch Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Tag Body": {
+      "main": [
+        [
+          {
+            "node": "Apply Tag (Paperless)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 6 min": {
+      "main": [
+        [
+          {
+            "node": "Master Switch Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Autoname?": {
+      "main": [
+        [
+          {
+            "node": "Autoname PATCH",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Corr Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Patch Body": {
+      "main": [
+        [
+          {
+            "node": "Get CSRF Cookie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Autoname PATCH": {
+      "main": [
+        [
+          {
+            "node": "Corr Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Corr Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Emit (local)": {
+      "main": [
+        [
+          {
+            "node": "Write Audit (Postgres)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get CSRF Cookie": {
+      "main": [
+        [
+          {
+            "node": "Extract CSRF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract CSRF": {
+      "main": [
+        [
+          {
+            "node": "Should Autoname?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Corr Needed?": {
+      "main": [
+        [
+          {
+            "node": "Needs Nano?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Audit Emit (local)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Correspondent": {
+      "main": [
+        [
+          {
+            "node": "Corr Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Corr Exists?": {
+      "main": [
+        [
+          {
+            "node": "Use Existing Corr ID",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Correspondent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use Existing Corr ID": {
+      "main": [
+        [
+          {
+            "node": "Patch Correspondent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Correspondent": {
+      "main": [
+        [
+          {
+            "node": "Use New Corr ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use New Corr ID": {
+      "main": [
+        [
+          {
+            "node": "Patch Correspondent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Patch Correspondent": {
+      "main": [
+        [
+          {
+            "node": "Audit Emit (local)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Audit (Postgres)": {
+      "main": [
+        [
+          {
+            "node": "Record Doc Egress Class",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Correspondent List": {
+      "main": [
+        [
+          {
+            "node": "Load Alias Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Corr List": {
+      "main": [
+        [
+          {
+            "node": "Keyword Short-Circuit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Nano?": {
+      "main": [
+        [
+          {
+            "node": "Load Full Correspondents",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Final Corr Name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nano Match": {
+      "main": [
+        [
+          {
+            "node": "Apply Nano Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Nano Result": {
+      "main": [
+        [
+          {
+            "node": "Final Corr Name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Alias Table": {
+      "main": [
+        [
+          {
+            "node": "Attach Corr List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Master Switch Check": {
+      "main": [
+        [
+          {
+            "node": "Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Get Next Untagged Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Sender Rules": {
+      "main": [
+        [
+          {
+            "node": "Obligation Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obligation Gate": {
+      "main": [
+        [
+          {
+            "node": "Create Event?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Event?": {
+      "main": [
+        [
+          {
+            "node": "Queue Obligation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue Obligation": {
+      "main": [
+        [
+          {
+            "node": "Log Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Corr Name": {
+      "main": [
+        [
+          {
+            "node": "Search Correspondent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Doc Egress Class": {
+      "main": [
+        [
+          {
+            "node": "Load Sender Rules",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Egress Write Failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Full Correspondents": {
+      "main": [
+        [
+          {
+            "node": "Nano Match",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Egress Read Failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Egress Failure Report": {
+      "main": [
+        [
+          {
+            "node": "Write Egress Failure Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Egress Failure Report": {
+      "main": [
+        [
+          {
+            "node": "Alert Egress Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Egress Failure": {
+      "main": [
+        [
+          {
+            "node": "Mark Egress Failure Alerted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Egress Write Failed?": {
+      "main": [
+        [
+          {
+            "node": "Build Egress Failure Report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Egress Read Failed?": {
+      "main": [
+        [
+          {
+            "node": "Build Egress Failure Report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

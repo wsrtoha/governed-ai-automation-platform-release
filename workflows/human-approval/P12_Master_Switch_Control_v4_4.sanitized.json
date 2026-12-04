@@ -1,0 +1,1447 @@
+{
+  "id": "pfcb324ec4455340",
+  "name": "P12 - Master Switch Control v4.4 (kill-switch toggle audits are durable when the sink is down) [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message",
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -2256,
+        2416
+      ],
+      "id": "00000000-0000-4000-8000-6d538b87cf8d",
+      "name": "Telegram Command Received",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg = $input.first().json.message || {};\nconst text = (msg.text || '').trim().toLowerCase();\nconst chatId = (msg.chat && msg.chat.id) ? msg.chat.id : null;\nconst userId = (msg.from && msg.from.id) ? msg.from.id : null;\nconst username = (msg.from && msg.from.username) ? msg.from.username : null;\n\n// Authorize: only Operator's chat ID\nconst AUTHORIZED_CHAT_ID = 100000001; // <TELEGRAM_CHAT_ID>: placeholder for the operator's chat id (non-zero, like the real one)\n\nif (chatId !== AUTHORIZED_CHAT_ID) {\n  return [{ json: { command: 'unauthorized', chat_id: chatId, raw_text: text, username } }];\n}\n\nlet command = 'unknown';\nlet arg = '';\n\nif (text === '/killswitch off' || text === '/killswitch_off') {\n  command = 'killswitch_off';\n} else if (text === '/killswitch on' || text === '/killswitch_on') {\n  command = 'killswitch_on';\n} else if (text === '/status') {\n  command = 'status';\n} else if (text === '/verify_chain' || text === '/verifychain') {\n  command = 'verify_chain';\n} else if (text.startsWith('/killswitch')) {\n  command = 'killswitch_help';\n}\n// v3.1: /cancel removed - ON/OFF are immediate, no timer, no approval\n\nreturn [{\n  json: {\n    command,\n    arg,\n    chat_id: chatId,\n    user_id: userId,\n    username,\n    raw_text: text,\n    received_at: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -688,
+        2592
+      ],
+      "id": "00000000-0000-4000-8000-07050e6e85c2",
+      "name": "Parse Command"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "c1",
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "killswitch_off",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "killswitch_off"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "c2",
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "killswitch_on",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "killswitch_on"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "c4",
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "status",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "status"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "verify_chain",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "verify_chain"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "00000000-0000-4000-8000-d94e6f643227",
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "killswitch_help",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "killswitch_help"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "00000000-0000-4000-8000-f356c2a03bc5",
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "unauthorized",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "unauthorized"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -352,
+        2416
+      ],
+      "id": "00000000-0000-4000-8000-fcad6d92b434",
+      "name": "Route by Command"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "_Config",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "key": "MASTER_SWITCH",
+            "value": "OFF"
+          },
+          "matchingColumns": [
+            "key"
+          ],
+          "schema": [
+            {
+              "id": "key",
+              "displayName": "key",
+              "required": true,
+              "defaultMatch": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "value",
+              "displayName": "value",
+              "required": false,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        64,
+        2032
+      ],
+      "id": "00000000-0000-4000-8000-270594f9cc7b",
+      "name": "Write OFF to Sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "🛑 *Master Switch: OFF*\n\nAll production workflows will halt within 5 minutes.\n\nTo resume: send /killswitch on",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "Markdown"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        288,
+        2032
+      ],
+      "id": "00000000-0000-4000-8000-a9fd608aebf9",
+      "name": "Confirm OFF",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"P12 – Master Switch Control v3.3\",\n  \"event_type\": \"master_switch.toggled_off\",\n  \"severity\": \"WARN\",\n  \"category\": \"B\",\n  \"actor\": \"user\",\n  \"result\": \"SUCCESS\",\n  \"entity_type\": \"switch\",\n  \"metadata\": {\"new_state\": \"OFF\", \"command\": \"/killswitch off\", \"immediate\": true, \"tier\": \"0\", \"tier_basis\": \"section_10_5_criterion_d_control_plane_exception\"},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        512,
+        2032
+      ],
+      "id": "00000000-0000-4000-8000-3f17f3b47142",
+      "name": "Audit OFF Toggle",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "_Config",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "key": "MASTER_SWITCH",
+            "value": "ON"
+          },
+          "matchingColumns": [
+            "key"
+          ],
+          "schema": [
+            {
+              "id": "key",
+              "displayName": "key",
+              "required": true,
+              "defaultMatch": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "value",
+              "displayName": "value",
+              "required": false,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        48,
+        2256
+      ],
+      "id": "00000000-0000-4000-8000-babdf3f8d9ea",
+      "name": "Write ON to Sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "✅ *Master Switch: ON*\n\nAll production workflows will resume within 5 minutes.",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "Markdown"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        272,
+        2256
+      ],
+      "id": "00000000-0000-4000-8000-0457bcf0a856",
+      "name": "Confirm ON",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"P12 – Master Switch Control v3.3\",\n  \"event_type\": \"master_switch.toggled_on\",\n  \"severity\": \"WARN\",\n  \"category\": \"B\",\n  \"actor\": \"user\",\n  \"result\": \"SUCCESS\",\n  \"entity_type\": \"switch\",\n  \"metadata\": {\"new_state\": \"ON\", \"command\": \"/killswitch on\", \"immediate\": true, \"tier\": \"0\", \"tier_basis\": \"section_10_5_criterion_d_control_plane_exception\"},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        496,
+        2256
+      ],
+      "id": "00000000-0000-4000-8000-b5963cc3f5da",
+      "name": "Audit ON Toggle",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "_Config",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "key",
+              "lookupValue": "MASTER_SWITCH"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        48,
+        2480
+      ],
+      "id": "00000000-0000-4000-8000-4ec93e81fd84",
+      "name": "Read Status",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "=📊 *System Status*\n\nMaster Switch: *{{ $json.value }}*\nLast checked: {{ new Date().toISOString() }}\n\n_Audit log counts available after Item 3a-3 lands._",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "Markdown"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        272,
+        2480
+      ],
+      "id": "00000000-0000-4000-8000-53f13e0ea4d7",
+      "name": "Send Status",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "=⚠️ Unauthorized command attempt from chat {{ $json.chat_id }} (user: {{ $json.username || 'unknown' }}). Command: {{ $json.raw_text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        64,
+        3072
+      ],
+      "id": "00000000-0000-4000-8000-7578fd43e36e",
+      "name": "Send Unauthorized",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "=⏳ Starting chain verification...\n\nThis may take 5-30 seconds depending on chain length.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        64,
+        2864
+      ],
+      "id": "00000000-0000-4000-8000-c03cca983377",
+      "name": "Ack Verify Start",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "pf2b6de666b1fac9"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        288,
+        2880
+      ],
+      "id": "00000000-0000-4000-8000-2cc3f720d660",
+      "name": "Execute Audit Chain Verify",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "=✅ Chain verification triggered.\n\nResult will be reported via:\n• Audit log entry\n• Telegram alert (if FAIL only)\n• _Config!chain_verification_status update",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        528,
+        2880
+      ],
+      "id": "00000000-0000-4000-8000-d8b2192f542e",
+      "name": "Ack Verify Complete",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "is-callback-cb",
+                    "leftValue": "={{ $json.callback_query ? 'YES' : 'NO' }}",
+                    "rightValue": "YES",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "callback_query"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "is-message-msg",
+                    "leftValue": "={{ $json.message ? 'YES' : 'NO' }}",
+                    "rightValue": "YES",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "message"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "none"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -1872,
+        2288
+      ],
+      "id": "00000000-0000-4000-8000-8a554f7d83d2",
+      "name": "Route by Update Type"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "pf2969a66449e9b2"
+        },
+        "workflowInputs": {
+          "mappingMode": "passThrough",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "update_id",
+              "displayName": "update_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "callback_query",
+              "displayName": "callback_query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        -1328,
+        2288
+      ],
+      "id": "00000000-0000-4000-8000-ae588ceadee9",
+      "name": "Dispatch to Callback Handler"
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "=ℹ️ *Master Switch Commands*\n\n`/killswitch on` - enable system (immediate)\n`/killswitch off` - halt all workflows (immediate)\n`/status` - show current switch state\n`/verify_chain` - run audit chain verification",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "00000000-0000-4000-8000-01295ad41044",
+      "name": "Send Help",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        2688
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "=❓ Unknown command: `{{ $json.raw_text }}`\n\nSend `/killswitch on`, `/killswitch off`, `/status`, or `/verify_chain`. Type `/killswitch` for help.",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "00000000-0000-4000-8000-d41daa815aec",
+      "name": "Send Unknown Command",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        64,
+        3280
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Detect if this message is a reply to a draft-approval (contains Ref:).\nconst msg = $json.message || {};\nconst replyTo = msg.reply_to_message;\nconst isDraftReply = !!(replyTo && replyTo.text && /Ref:\\s*[A-Za-z0-9]+/.test(replyTo.text) && String(msg.text||'').trim());\nreturn [{ json: { ...$json, _is_draft_reply: isDraftReply } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1552,
+        2560
+      ],
+      "id": "00000000-0000-4000-8000-e8636f3ca01e",
+      "name": "Is Draft Reply?"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "isdr",
+                    "leftValue": "={{ $json._is_draft_reply }}",
+                    "rightValue": true,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "draft_reply"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -1136,
+        2560
+      ],
+      "id": "00000000-0000-4000-8000-2a000d5d23e7",
+      "name": "Route Draft Reply vs Command"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Only process replies to draft-approval messages (contain 'Ref:').\nconst msg = $input.first().json.message || {};\nconst replyTo = msg.reply_to_message;\nif(!replyTo || !replyTo.text){ return []; }\nconst refMatch = String(replyTo.text).match(/Ref:\\s*([A-Za-z0-9]+)/);\nif(!refMatch){ return []; }\nconst correlationId = refMatch[1];\nconst revisionText = String(msg.text || '').trim();\nif(!revisionText){ return []; }\nreturn [{ json: {\n  correlation_id: correlationId,\n  revision_instructions: revisionText,\n  chat_id: msg.chat.id,\n  reply_message_id: msg.message_id,\n  original_approval_message_id: replyTo.message_id\n}}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -880,
+        2432
+      ],
+      "id": "00000000-0000-4000-8000-d45c4bc99a1c",
+      "name": "Filter Draft Reply"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({correlation_id: $json.correlation_id, revision_instructions: $json.revision_instructions, chat_id: $json.chat_id, reply_message_id: $json.reply_message_id, original_approval_message_id: $json.original_approval_message_id}) }}",
+        "options": {
+          "allowUnauthorizedCerts": false,
+          "timeout": 3000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -688,
+        2432
+      ],
+      "id": "00000000-0000-4000-8000-1886715b5c54",
+      "name": "Trigger Revision Processor"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Route split: rdt_ callbacks (rejected-draft-task) vs normal approval callbacks.\n// rdt_ MUST NOT reach Approval Callback Handler (Parse Callback Data throws on unknown action).\nconst u=$json;\nconst data=String(u && u.callback_query && u.callback_query.data || '');\nreturn [{ json: { ...u, _is_rdt: data.startsWith('rdt_'), _is_done: data.startsWith('done_') } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1680,
+        2128
+      ],
+      "id": "00000000-0000-4000-8000-0d13716b73ac",
+      "name": "Detect rdt Callback"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "is-rdt",
+                    "leftValue": "={{ $json._is_rdt ? 'YES':'NO' }}",
+                    "rightValue": "YES",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "rdt"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "is-appr",
+                    "leftValue": "={{ $json._is_rdt ? 'YES':'NO' }}",
+                    "rightValue": "NO",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "not-done",
+                    "leftValue": "={{ $json._is_done ? 'YES':'NO' }}",
+                    "rightValue": "NO",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "approval"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "is-done",
+                    "leftValue": "={{ $json._is_done ? 'YES':'NO' }}",
+                    "rightValue": "YES",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "done"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "none"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        -1536,
+        2128
+      ],
+      "id": "00000000-0000-4000-8000-c124f3a047b7",
+      "name": "Route rdt vs Approval"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "EXCLUDED-task-command-handler"
+        },
+        "workflowInputs": {
+          "mappingMode": "passThrough",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        -1328,
+        2112
+      ],
+      "id": "00000000-0000-4000-8000-b6d2a5edaafd",
+      "name": "Dispatch to Task Handler"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "pf3a57ab8e0c6b0a"
+        },
+        "workflowInputs": {
+          "mappingMode": "passThrough",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        -1328,
+        2480
+      ],
+      "id": "00000000-0000-4000-8000-a0b170ea0a4f",
+      "name": "Dispatch to Done Handler"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// AD-025 terminal-emitter sub-case, now closable. Audit OFF/ON Toggle are TERMINAL: nothing\n// follows them, so 12.01's canonized fix (\"wire the error output to the same functional\n// target\") had no target and the finding was recorded as a NAMED RESIDUAL until a durable\n// surface existed. _ErrorReports now exists, so per that ruling the residual converts to\n// durable-first: a kill-switch toggle - a governance event - is recorded even when the audit\n// sink is unreachable, and the Error Backlog Reader re-emits it on recovery.\nvar which = $runIndex !== undefined ? '' : '';\nvar e = $input.first() ? ($input.first().json || {}) : {};\nvar msg = String((e.error && e.error.message) || e.message || 'audit sink unreachable').slice(0,300);\nreturn [{ json: {\n  report_id: String(Date.now()) + '_mswitch',\n  workflow_name: 'P12 - Master Switch Control',\n  node_name: 'Audit Toggle',\n  error_message: 'KILL SWITCH TOGGLED but the audit event could not be written: ' + msg,\n  occurred_at: new Date().toISOString(),\n  disposition: 'pending',\n  disposition_at: ''\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        712,
+        2152
+      ],
+      "id": "00000000-0000-4000-8000-830455ab139c",
+      "name": "Build Toggle Audit Failure"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "report_id": "={{ $json['report_id'] }}",
+            "workflow_name": "={{ $json['workflow_name'] }}",
+            "node_name": "={{ $json['node_name'] }}",
+            "error_message": "={{ $json['error_message'] }}",
+            "occurred_at": "={{ $json['occurred_at'] }}",
+            "disposition": "={{ $json['disposition'] }}",
+            "disposition_at": "={{ $json['disposition_at'] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "report_id",
+              "displayName": "report_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "node_name",
+              "displayName": "node_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "occurred_at",
+              "displayName": "occurred_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "disposition",
+              "displayName": "disposition",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "disposition_at",
+              "displayName": "disposition_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        912,
+        2152
+      ],
+      "id": "00000000-0000-4000-8000-f9a0282e4e61",
+      "name": "Record Toggle Audit Failure",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Telegram Command Received": {
+      "main": [
+        [
+          {
+            "node": "Route by Update Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Command": {
+      "main": [
+        [
+          {
+            "node": "Route by Command",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Command": {
+      "main": [
+        [
+          {
+            "node": "Write OFF to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write ON to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ack Verify Start",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Help",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Unknown Command",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write OFF to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Confirm OFF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm OFF": {
+      "main": [
+        [
+          {
+            "node": "Audit OFF Toggle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write ON to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Confirm ON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm ON": {
+      "main": [
+        [
+          {
+            "node": "Audit ON Toggle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Status": {
+      "main": [
+        [
+          {
+            "node": "Send Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ack Verify Start": {
+      "main": [
+        [
+          {
+            "node": "Execute Audit Chain Verify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Audit Chain Verify": {
+      "main": [
+        [
+          {
+            "node": "Ack Verify Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Update Type": {
+      "main": [
+        [
+          {
+            "node": "Detect rdt Callback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Draft Reply?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Draft Reply?": {
+      "main": [
+        [
+          {
+            "node": "Route Draft Reply vs Command",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Draft Reply vs Command": {
+      "main": [
+        [
+          {
+            "node": "Filter Draft Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Parse Command",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Draft Reply": {
+      "main": [
+        [
+          {
+            "node": "Trigger Revision Processor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect rdt Callback": {
+      "main": [
+        [
+          {
+            "node": "Route rdt vs Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route rdt vs Approval": {
+      "main": [
+        [
+          {
+            "node": "Dispatch to Task Handler",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dispatch to Callback Handler",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dispatch to Done Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit OFF Toggle": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Build Toggle Audit Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit ON Toggle": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Build Toggle Audit Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Toggle Audit Failure": {
+      "main": [
+        [
+          {
+            "node": "Record Toggle Audit Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

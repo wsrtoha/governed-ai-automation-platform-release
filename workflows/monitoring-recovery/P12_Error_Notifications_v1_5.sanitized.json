@@ -1,0 +1,862 @@
+{
+  "id": "pfa560be2a14408b",
+  "name": "P12 – Error Notifications v1.5 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        224
+      ],
+      "id": "00000000-0000-4000-8000-bf63e77ecb91",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        624,
+        416
+      ],
+      "id": "00000000-0000-4000-8000-9e23081f536a",
+      "name": "Send a text message",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Truncation must cut by CODE POINTS: String.slice cuts UTF-16 units and an emoji is\n// two, so a fixed cut can leave a lone surrogate - invalid UTF-8, and Telegram answers\n// \"Bad request\". Cost SMS Notifier row 96 three retries on 2026-08-07. safeTg is the\n// belt-and-braces strip for surrogates arriving broken from the source.\nfunction cut(s,n){ return Array.from(String(s==null?'':s)).slice(0,n).join(''); }\nfunction safeTg(s){ return String(s==null?'':s).replace(/[\\uD800-\\uDBFF](?![\\uDC00-\\uDFFF])/g,'').replace(/(^|[^\\uD800-\\uDBFF])[\\uDC00-\\uDFFF]/g,'$1'); }\n\n// v1.1: sanitize for plain-text Telegram (no parse_mode). Remove chars Telegram parses as entities.\nfunction sanitize(s){\n  return String(s == null ? '' : s)\n    .replace(/[<>]/g, ' ')      // angle brackets -> space (kill HTML entity parsing)\n    .replace(/&/g, 'and')        // ampersand -> 'and'\n    .replace(/[`*_\\[\\]]/g, ' ')// markdown specials -> space\n    .replace(/\\u0000/g, '');\n}\n\n// Safely build error notification text - handles undefined payload\n// Error Trigger fires from real workflow failures; manual execute leaves payload empty\n\nconst items = $input.all();\nconst output = [];\n\nconst upstreamItems = $('Error Trigger').all();\nconst errorPayload = (upstreamItems && upstreamItems[0] && upstreamItems[0].json) ? upstreamItems[0].json : {};\n\nconst workflowName = (errorPayload.workflow && errorPayload.workflow.name) ? String(errorPayload.workflow.name) : 'MANUAL_TEST_OR_UNKNOWN';\nconst errorMessage = (errorPayload.execution && errorPayload.execution.error && errorPayload.execution.error.message) ? String(errorPayload.execution.error.message) : 'No error message available';\nconst lastNode = (errorPayload.execution && errorPayload.execution.lastNodeExecuted) ? String(errorPayload.execution.lastNodeExecuted) : 'Unknown';\nconst execId = (errorPayload.execution && errorPayload.execution.id) ? String(errorPayload.execution.id) : 'Unknown';\n\nconst timeStr = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles' });\n\n// Truncate error message к 500 chars к stay under Telegram 4096 limit\nconst errorTruncated = Array.from(errorMessage).length > 500 ? cut(errorMessage,500) + '...[truncated]' : errorMessage;\n\nvar _supp = 0;\ntry { _supp = parseInt(($('Decide Send or Suppress').first().json||{})._suppressed_prior || 0, 10); } catch(e) { _supp = 0; }\nconst _suppLine = _supp > 0 ? ('\\n\\u2696 Suppressed since last report: ' + _supp + ' error(s) from this workflow') : '';\nconst text = [\n  '🚨 n8n Workflow Failed 🚨',\n  '',\n  '🔧 Workflow: ' + sanitize(workflowName),\n  '⚠️ Error: ' + sanitize(errorTruncated),\n  '📍 Node: ' + sanitize(lastNode),\n  '🕐 Time: ' + timeStr,\n  '',\n  '🆔 Execution ID: ' + execId\n].join('\\n');\n\n// Ensure text is never empty (Telegram rejects empty messages)\nconst finalText = safeTg(text.length > 0 ? text : 'Error notification triggered but payload empty');\n\noutput.push({\n  json: {\n    text: finalText,\n    workflow_name: workflowName,\n    error_message: errorMessage,\n    last_node: lastNode,\n    execution_id: execId,\n    is_manual_test: workflowName === 'MANUAL_TEST_OR_UNKNOWN'\n  }\n});\n\nconsole.log('Built error message text, length:', finalText.length);\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        416
+      ],
+      "id": "00000000-0000-4000-8000-b34ee3642e4d",
+      "name": "Build Error Message"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "_Config",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "key",
+              "lookupValue": "error_notifications_enabled"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -32,
+        512
+      ],
+      "id": "00000000-0000-4000-8000-ce46227e896c",
+      "name": "Read Reporter Off-Ramp",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Condition (d): a dedicated off-ramp, separate from the Master Switch. FAIL-OPEN by\n// construction - if _Config is unreadable the value is undefined, which is not 'FALSE',\n// so the reporter still reports. A silenced error reporter must be a deliberate act.\nvar j = ($input.first() || {}).json || {};\nvar raw = String(j.value === undefined || j.value === null ? '' : j.value).trim().toUpperCase();\nreturn [{ json: { _reporter_enabled: raw !== 'FALSE', _offramp_raw: raw || '(absent)' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        176,
+        512
+      ],
+      "id": "00000000-0000-4000-8000-4a573185fcd4",
+      "name": "Evaluate Off-Ramp"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "en12c1000000000000001",
+              "leftValue": "={{ $json._reporter_enabled }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        384,
+        512
+      ],
+      "id": "00000000-0000-4000-8000-43b9fd719534",
+      "name": "Reporter Enabled?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "en12c2000000000000001",
+              "leftValue": "={{ $json._send }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        416
+      ],
+      "id": "00000000-0000-4000-8000-07343b844aca",
+      "name": "Send or Suppress?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Durable-first: this record is written BEFORE any egress attempt, so an error can never\n// vanish because Telegram was unreachable. Mirrors local Error Reporter v1.3.\n// Lesson #44 note: the cloud payload DOES carry the failing node via execution.lastNodeExecuted.\nvar e = ($('Error Trigger').first() || {}).json || {};\nvar ex = e.execution || {};\nvar wf = String((e.workflow || {}).name || 'unknown workflow');\nvar node = String(ex.lastNodeExecuted || 'unknown node');\nvar msg = String((ex.error && ex.error.message) || 'no error message available').slice(0, 400);\nreturn [{ json: {\n  report_id: String(Date.now()) + '_' + String(ex.id || 'noexec'),\n  workflow_name: wf,\n  node_name: node,\n  error_message: msg,\n  occurred_at: new Date().toISOString(),\n  disposition: 'pending'\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        592,
+        512
+      ],
+      "id": "00000000-0000-4000-8000-fb2899d13034",
+      "name": "Build Error Record"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "options": {},
+        "operation": "append",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "report_id": "={{ $('Build Error Record').first().json.report_id }}",
+            "workflow_name": "={{ $('Build Error Record').first().json.workflow_name }}",
+            "node_name": "={{ $('Build Error Record').first().json.node_name }}",
+            "error_message": "={{ $('Build Error Record').first().json.error_message }}",
+            "occurred_at": "={{ $('Build Error Record').first().json.occurred_at }}",
+            "disposition": "={{ $('Build Error Record').first().json.disposition }}",
+            "disposition_at": ""
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "report_id",
+              "displayName": "report_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "node_name",
+              "displayName": "node_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "occurred_at",
+              "displayName": "occurred_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "disposition",
+              "displayName": "disposition",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "disposition_at",
+              "displayName": "disposition_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        800,
+        512
+      ],
+      "id": "00000000-0000-4000-8000-19e5b2dce0f9",
+      "name": "Write Durable Error",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "options": {
+          "returnFirstMatch": true
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "workflow_name",
+              "lookupValue": "={{ $('Build Error Record').first().json.workflow_name }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1008,
+        512
+      ],
+      "id": "00000000-0000-4000-8000-fe61236ff85d",
+      "name": "Read Error State",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Anti-spam state now lives in _ErrorState, not staticData: durable across restarts AND\n// testable by hand (Lesson #42 - staticData does not persist on manual runs).\n// FAIL-OPEN: an unreadable state row means send, never suppress.\nvar rows = $input.all().map(function(i){ return i.json || {}; });\nvar st = rows.length ? rows[0] : {};\nvar rec = ($('Build Error Record').first() || {}).json || {};\nvar WINDOW_MS = 15 * 60 * 1000;\nvar lastRaw = String(st.last_report_at || '');\nvar lastMs = lastRaw ? Date.parse(lastRaw) : 0;\nif (isNaN(lastMs)) { lastMs = 0; }\nvar suppressed = parseInt(st.suppressed_count || 0, 10);\nif (isNaN(suppressed)) { suppressed = 0; }\nvar send = (Date.now() - lastMs) > WINDOW_MS;\nreturn [{ json: {\n  _send: send,\n  _suppressed_prior: send ? suppressed : 0,\n  _next_suppressed: send ? 0 : (suppressed + 1),\n  workflow_name: rec.workflow_name,\n  report_id: rec.report_id\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1216,
+        512
+      ],
+      "id": "00000000-0000-4000-8000-d839c494d7e3",
+      "name": "Decide Send or Suppress"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "options": {},
+        "operation": "appendOrUpdate",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflow_name": "={{ $('Build Error Record').first().json.workflow_name }}",
+            "last_report_at": "={{ new Date().toISOString() }}",
+            "suppressed_count": "0"
+          },
+          "matchingColumns": [
+            "workflow_name"
+          ],
+          "schema": [
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_report_at",
+              "displayName": "last_report_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "suppressed_count",
+              "displayName": "suppressed_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1632,
+        416
+      ],
+      "id": "00000000-0000-4000-8000-d0d87bfe760f",
+      "name": "Mark Reported",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "options": {},
+        "operation": "appendOrUpdate",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "report_id": "={{ $('Build Error Record').first().json.report_id }}",
+            "disposition": "alerted",
+            "disposition_at": "={{ new Date().toISOString() }}"
+          },
+          "matchingColumns": [
+            "report_id"
+          ],
+          "schema": [
+            {
+              "id": "report_id",
+              "displayName": "report_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "node_name",
+              "displayName": "node_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "occurred_at",
+              "displayName": "occurred_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "disposition",
+              "displayName": "disposition",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "disposition_at",
+              "displayName": "disposition_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1840,
+        416
+      ],
+      "id": "00000000-0000-4000-8000-8d5c6f8d45ee",
+      "name": "Mark Delivered",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "options": {},
+        "operation": "appendOrUpdate",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflow_name": "={{ $('Build Error Record').first().json.workflow_name }}",
+            "suppressed_count": "={{ $('Decide Send or Suppress').first().json._next_suppressed }}"
+          },
+          "matchingColumns": [
+            "workflow_name"
+          ],
+          "schema": [
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_report_at",
+              "displayName": "last_report_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "suppressed_count",
+              "displayName": "suppressed_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1424,
+        640
+      ],
+      "id": "00000000-0000-4000-8000-6fb5194888d3",
+      "name": "Increment Suppressed",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "options": {},
+        "operation": "appendOrUpdate",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "report_id": "={{ $('Build Error Record').first().json.report_id }}",
+            "disposition": "suppressed",
+            "disposition_at": "={{ new Date().toISOString() }}"
+          },
+          "matchingColumns": [
+            "report_id"
+          ],
+          "schema": [
+            {
+              "id": "report_id",
+              "displayName": "report_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "node_name",
+              "displayName": "node_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "occurred_at",
+              "displayName": "occurred_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "disposition",
+              "displayName": "disposition",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "disposition_at",
+              "displayName": "disposition_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1632,
+        640
+      ],
+      "id": "00000000-0000-4000-8000-79e72a48c2d8",
+      "name": "Mark Suppressed",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Reporter Off-Ramp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Reporter Off-Ramp": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Off-Ramp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Off-Ramp": {
+      "main": [
+        [
+          {
+            "node": "Reporter Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reporter Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Build Error Record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Build Error Record": {
+      "main": [
+        [
+          {
+            "node": "Write Durable Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Durable Error": {
+      "main": [
+        [
+          {
+            "node": "Read Error State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Error State": {
+      "main": [
+        [
+          {
+            "node": "Decide Send or Suppress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide Send or Suppress": {
+      "main": [
+        [
+          {
+            "node": "Send or Suppress?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send or Suppress?": {
+      "main": [
+        [
+          {
+            "node": "Build Error Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Increment Suppressed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Error Message": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        [
+          {
+            "node": "Mark Reported",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Reported": {
+      "main": [
+        [
+          {
+            "node": "Mark Delivered",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Increment Suppressed": {
+      "main": [
+        [
+          {
+            "node": "Mark Suppressed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

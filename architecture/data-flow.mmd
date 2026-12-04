@@ -1,0 +1,17 @@
+flowchart LR
+  G[Gmail] --> I[Ingest log]
+  I --> SW{Module switch and Master Switch}
+  SW -- off --> X[Halt]
+  SW -- on --> R{Sender rules - deterministic}
+  R -- SKIP --> SN[Safety-net recheck: gpt-5-mini]
+  SN -- PROMOTE --> L
+  SN -- STAY_SKIPPED --> S[Status: Skipped]
+  R -- CREATE_TASK_DIRECT --> D
+  R -- ESCALATE / no match --> M[Digit-run mask] --> L[LLM classification: gpt-5-mini, strict enum]
+  L --> D[Deterministic derivation: priority, task, draft, who moves next]
+  D -- task = No --> A[Second-provider audit: Claude Sonnet]
+  A -- should_be_task --> AL[Telegram alarm]
+  A --> CL[(Classification log)]
+  D -- task = Yes --> CL
+  CL --> Q[Operator queues and tasks]
+  A -. batched events .-> AU[Audit Sink]

@@ -1,0 +1,617 @@
+{
+  "id": "pfe3229f42417ba0",
+  "name": "P12 – Message Bus Monitor v0.3.3 [SANITIZED]",
+  "nodes": [
+    {
+      "id": "00000000-0000-4000-8000-bdb05a5fad2e",
+      "name": "Every 15 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/15 * * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-d69ee52bdca0",
+      "name": "Config (folders, DRY_RUN)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nconst since = new Date(Date.now() - 7*24*3600*1000).toISOString();   // lookback window; ledger dedupes\nconst DRY_RUN = true;                                                   // archive moves disabled until Operator approves\nconst FULL_SCAN = true;   // v0.2: initial dry run reads whole folders (no modifiedTime filter); kept true until 06_ARCHIVE is live (Q4)\nconst PAGE_SIZE = 100;\n// v0.3: health report for ChatGPT once per hour 07:00-19:59 PT (run at :45), and on every manual/test run ($execution.mode is 'test' for Test workflow)\nconst ptNow = $now.setZone('America/Los_Angeles');\nconst REPORT_DUE = $execution.mode !== 'production' || (ptNow.hour >= 7 && ptNow.hour <= 19 && ptNow.minute >= 45);    // v0.2: 100 forces multi-page reads on 01/02/05 = pagination proof; Drive max is 1000\nreturn [\n ['01_TO_CHATGPT','<GOOGLE_FILE_ID>'],['02_TO_CLAUDE','<GOOGLE_FILE_ID>'],\n ['03_TO_GEMINI','<GOOGLE_FILE_ID>'],['04_TO_GROK','<GOOGLE_FILE_ID>'],\n ['05_RESPONSES','<GOOGLE_FILE_ID>'],['07_QUARANTINE','<GOOGLE_FILE_ID>']\n].map(([folderKey, folderId]) => ({json:{folderKey, folderId, since, DRY_RUN, FULL_SCAN, PAGE_SIZE, REPORT_DUE}}));\n"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-10081688719d",
+      "name": "Drive files.list (paginated)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Service Account (placeholder)"
+        }
+      },
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "='{{ $json.folderId }}' in parents and trashed = false{{ $json.FULL_SCAN ? '' : \" and modifiedTime > '\" + $json.since + \"'\" }}"
+            },
+            {
+              "name": "fields",
+              "value": "nextPageToken,files(id,name,mimeType,parents,createdTime,modifiedTime,size)"
+            },
+            {
+              "name": "pageSize",
+              "value": "={{ $json.PAGE_SIZE }}"
+            },
+            {
+              "name": "orderBy",
+              "value": "createdTime"
+            },
+            {
+              "name": "supportsAllDrives",
+              "value": "true"
+            },
+            {
+              "name": "includeItemsFromAllDrives",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "pageToken",
+                    "value": "={{ $response.body.nextPageToken }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.nextPageToken }}",
+              "maxRequests": 50,
+              "requestInterval": 250,
+              "limitPagesFetched": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-f4af21c42c10",
+      "name": "Attach folder key",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const pageNo = {};\nreturn $input.all().map((it,i)=>{ const folderKey = $('Config (folders, DRY_RUN)').itemMatching(i).json.folderKey;\n  pageNo[folderKey] = (pageNo[folderKey]||0) + 1;\n  return {json:{folderKey, page_no: pageNo[folderKey], page_files: (it.json.files||[]).length, files: it.json.files||[]}}; });"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-b6dd5bb90d44",
+      "name": "Classify + validate names",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\n// Mirrors monitor_core.py classify(); pure metadata validation (no file writes)\nconst REQ = /^(\\d{8}T\\d{6}Z)__(ChatGPT|Claude|Gemini|Grok)__TO_(ChatGPT|Claude|Gemini|Grok)__(MB[-A-Za-z0-9._]+)\\.json$/;\nconst RSP = /^(\\d{8}T\\d{6}Z)__(ChatGPT|Claude|Gemini|Grok)__RESPONSE_TO_(MB[-A-Za-z0-9._]+)\\.json$/;\nconst LEGACY = /^\\d{8}T\\d{6}Z__(ChatGPT|Claude|Gemini|Grok)__TO_(ChatGPT|Claude|Gemini|Grok)__[A-Za-z0-9._-]+\\.json$/;  // v0.3 Q5\nconst LEGACY_CUTOFF = '2026-11-21T00:00:00Z';\nconst INBOX = {'01_TO_CHATGPT':'ChatGPT','02_TO_CLAUDE':'Claude','03_TO_GEMINI':'Gemini','04_TO_GROK':'Grok'};\nconst out = [];\nfor (const item of $input.all()) {\n  const folder = item.json.folderKey;            // carried from Config via pairedItem\n  for (const f of (item.json.files || [])) {\n    const ev = {file_id: f.id, filename: f.name, folder, created: f.createdTime, modified: f.modifiedTime};\n    if (folder === '05_RESPONSES') {\n      const r = RSP.exec(f.name);\n      out.push({json: r ? {...ev, kind:'RESPONSE', responder:r[2], in_reply_to:r[3], response_key:f.name}\n                         : {...ev, kind:'EXCEPTION', reason:'NONCONFORMING_RESPONSE_NAME'}});\n      continue;\n    }\n    if (folder === '07_QUARANTINE') { out.push({json:{...ev, kind:'EXCEPTION', reason:'IN_QUARANTINE'}}); continue; }\n    const m = REQ.exec(f.name);\n    if (!m) { const legacy = LEGACY.test(f.name) && f.createdTime < LEGACY_CUTOFF;\n      out.push({json:{...ev, kind:'EXCEPTION', reason: legacy ? 'NONCONFORMING_LEGACY' : 'NONCONFORMING_REQUEST_NAME'}}); continue; }\n    if (INBOX[folder] !== m[3]) { out.push({json:{...ev, kind:'EXCEPTION', reason:'WRONG_INBOX'}}); continue; }\n    out.push({json:{...ev, kind:'REQUEST', sender:m[2], recipient:m[3], message_id:m[4]}});\n  }\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-a68ebebcbec0",
+      "name": "Upsert ledger",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1100,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO bus_ledger (event_key, kind, message_id, in_reply_to, file_id, filename, folder, sender, recipient, created_at, state, first_seen, last_error)\nVALUES ($1, $2, NULLIF($3,''), NULLIF($4,''), $5, $6, $7, NULLIF($8,''), NULLIF($9,''), $10::timestamptz, $11, now(), NULLIF($12,''))\nON CONFLICT (event_key) DO NOTHING RETURNING event_key, kind, message_id, in_reply_to, folder, last_error AS reason;",
+        "options": {
+          "queryReplacement": "={{ [ ($json.kind === 'RESPONSE' ? 'R:' + $json.response_key : 'M:' + ($json.message_id || $json.file_id)), $json.kind, $json.message_id || '', $json.in_reply_to || '', $json.file_id, $json.filename, $json.folder, $json.sender || '', $json.recipient || '', $json.created, ($json.kind === 'REQUEST' ? 'DELIVERY_VERIFIED' : ($json.kind === 'RESPONSE' ? 'RESPONSE_SEEN' : 'EXCEPTION')), $json.reason || '' ] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-c4f78bfc14d7",
+      "name": "Link responses to requests",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1320,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "executeOnce": true,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH agg AS (SELECT r.in_reply_to AS mid, array_agg(r.event_key ORDER BY r.created_at, r.event_key) AS keys, max(r.created_at) AS last_at, count(*) AS n\n  FROM bus_ledger r WHERE r.kind='RESPONSE' AND r.in_reply_to IS NOT NULL GROUP BY r.in_reply_to)\nUPDATE bus_ledger m SET state='RESPONSE_VERIFIED', closed_at=agg.last_at, response_keys=agg.keys, multi_response=(agg.n > 1)\nFROM agg WHERE m.kind='REQUEST' AND m.message_id=agg.mid AND m.archived_at IS NULL\n  AND m.state IN ('DELIVERY_VERIFIED','OBSERVED','PROCESSED','RESPONSE_VERIFIED')\n  AND m.response_keys IS DISTINCT FROM agg.keys RETURNING m.message_id;",
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-c5237164820b",
+      "name": "Exceptions query",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1540,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "executeOnce": true,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT event_key, message_id, folder, state, created_at, last_error AS reason,\n CASE WHEN kind='EXCEPTION' THEN 'NAMING_OR_ROUTING'\n      WHEN kind='REQUEST' AND state='DELIVERY_VERIFIED' AND created_at < now()-interval '24 hours' THEN 'NO_RESPONSE_24H'\n      WHEN kind='REQUEST' AND state='DELIVERY_VERIFIED' AND created_at < now()-interval '4 hours' THEN 'NO_RESPONSE_4H'\n      WHEN kind='RESPONSE' AND NOT EXISTS (SELECT 1 FROM bus_ledger q WHERE q.kind='REQUEST' AND q.message_id=bus_ledger.in_reply_to) THEN 'ORPHAN_RESPONSE'\n END AS exception\nFROM bus_ledger WHERE archived_at IS NULL AND exception_alerted_at IS NULL\nAND ( kind='EXCEPTION' OR (kind='REQUEST' AND state='DELIVERY_VERIFIED' AND created_at < now()-interval '4 hours')\n      OR (kind='RESPONSE' AND NOT EXISTS (SELECT 1 FROM bus_ledger q WHERE q.kind='REQUEST' AND q.message_id=bus_ledger.in_reply_to)) );",
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-b9ba08a1ca29",
+      "name": "Build Russian digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\n// Build ONE short Russian digest per run; dedupe is enforced by notified_at columns (set only after a successful send)\nconst newRows = $('Upsert ledger').all().map(i => i.json).filter(j => j.event_key);\nconst exc = $('Exceptions query').all().map(i => i.json).filter(j => j.exception);\nif (!newRows.length && !exc.length) return [];\nconst req = newRows.filter(r => r.kind === 'REQUEST').length, rsp = newRows.filter(r => r.kind === 'RESPONSE').length;\nlet text = `Шина: новых запросов ${req}, ответов ${rsp}.`;\nif (exc.length) text += ` Исключений: ${exc.length} (` + [...new Set(exc.map(e=>e.exception))].join(', ') + `).`;\nreturn [{json:{text, keys:[...newRows.map(r=>r.event_key), ...exc.map(e=>e.event_key)]}}];\n"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-2cd489737ea7",
+      "name": "Notify Operator (DISABLED until T7 verified)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1980,
+        0
+      ],
+      "disabled": true,
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      },
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "={{ $json.text }}",
+        "additionalFields": {}
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-be3d3e380297",
+      "name": "Mark notified (only after successful send)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        2200,
+        0
+      ],
+      "disabled": true,
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE bus_ledger SET notified_at = now(), exception_alerted_at = CASE WHEN state='DELIVERY_VERIFIED' OR kind IN ('EXCEPTION','RESPONSE') THEN now() ELSE exception_alerted_at END WHERE event_key = ANY($1::text[]);",
+        "options": {
+          "queryReplacement": "={{ [ $('Build Russian digest').item.json.keys ] }}"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-14f3d157d072",
+      "name": "Archive candidates (DRY RUN)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1540,
+        260
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "executeOnce": true,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m.message_id, m.file_id, m.folder, m.filename, m.response_keys, to_char(m.created_at,'YYYY/MM') AS dest_subfolder,\n 'response verified; closed '||date_part('day', now()-m.closed_at)||' days ago' AS reason\nFROM bus_ledger m WHERE m.kind='REQUEST' AND m.state='RESPONSE_VERIFIED' AND m.closed_at < now()-interval '7 days'\nAND m.hold_flag IS NOT TRUE AND m.archived_at IS NULL ORDER BY m.created_at;",
+        "options": {}
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-391250f159da",
+      "name": "Write dry-run manifest log",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1760,
+        260
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO bus_archive_log (run_at, message_id, file_id, source_folder, dest_subfolder, action, verified) VALUES (now(), $1, $2, $3, $4, 'DRY_RUN', false) ON CONFLICT (message_id, action) DO NOTHING RETURNING id;",
+        "options": {
+          "queryReplacement": "={{ [ $json.message_id, $json.file_id, $json.folder, $json.dest_subfolder ] }}"
+        }
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-59def421b8be",
+      "name": "MOVE to 06_ARCHIVE (DISABLED, needs Operator approval)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        260
+      ],
+      "disabled": true,
+      "credentials": {
+        "googleApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Service Account (placeholder)"
+        }
+      },
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $json.file_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "addParents",
+              "value": "=REPLACE_ARCHIVE_YYYY_MM_FOLDER_ID"
+            },
+            {
+              "name": "removeParents",
+              "value": "={{ $json.source_folder_id }}"
+            },
+            {
+              "name": "fields",
+              "value": "id,parents"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// v0.3: pass one item only when the hourly report is due (07-19 PT at :45) or on a manual run\nreturn $('Config (folders, DRY_RUN)').first().json.REPORT_DUE ? [{json:{due:true}}] : [];"
+      },
+      "id": "00000000-0000-4000-8000-06ef7f5a338e",
+      "name": "Health report due?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1580,
+        420
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH act AS (\n  SELECT message_id FROM bus_ledger WHERE kind='REQUEST' AND sender='ChatGPT' AND message_id ~ '^MB-(RMD|FWD|ASK)-'),\nreq AS (\n  SELECT m.message_id, m.sender, m.recipient, m.folder, m.filename, m.file_id, m.created_at,\n    round(extract(epoch FROM now()-m.created_at)/3600)::int AS age_h,\n    (m.recipient='Gemini') AS recipient_retired,\n    (SELECT max(a.message_id) FROM act a WHERE left(a.message_id, length('MB-RMD-'||m.message_id)) = 'MB-RMD-'||m.message_id) AS action_ref\n  FROM bus_ledger m\n  WHERE m.kind='REQUEST' AND m.state='DELIVERY_VERIFIED' AND m.archived_at IS NULL\n    AND m.created_at < now()-interval '4 hours' AND m.message_id !~ '^MB-(RMD|ASK)-'),\nexc AS (\n  SELECT e.last_error AS reason, e.folder, e.filename, e.file_id, e.created_at,\n    (SELECT max(a.message_id) FROM act a WHERE left(a.message_id, length('MB-FWD-'||e.file_id)) = 'MB-FWD-'||e.file_id\n                                           OR left(a.message_id, length('MB-ASK-'||e.file_id)) = 'MB-ASK-'||e.file_id) AS action_ref\n  FROM bus_ledger e WHERE e.kind='EXCEPTION' AND e.state='EXCEPTION' AND e.archived_at IS NULL),\norph AS (\n  SELECT r.filename, r.file_id, r.in_reply_to, r.created_at FROM bus_ledger r\n  WHERE r.kind='RESPONSE' AND NOT EXISTS (SELECT 1 FROM bus_ledger q WHERE q.kind='REQUEST' AND q.message_id=r.in_reply_to)),\narch AS (\n  SELECT count(*) AS n FROM bus_ledger m WHERE m.kind='REQUEST' AND m.state='RESPONSE_VERIFIED'\n    AND m.closed_at < now()-interval '7 days' AND m.hold_flag IS NOT TRUE AND m.archived_at IS NULL)\nSELECT json_build_object(\n  'counts', json_build_object(\n    'ledger_total', (SELECT count(*) FROM bus_ledger),\n    'requests', (SELECT count(*) FROM bus_ledger WHERE kind='REQUEST'),\n    'responses', (SELECT count(*) FROM bus_ledger WHERE kind='RESPONSE'),\n    'exceptions', (SELECT count(*) FROM bus_ledger WHERE kind='EXCEPTION'),\n    'overdue_4h', (SELECT count(*) FROM req WHERE age_h < 24),\n    'overdue_24h', (SELECT count(*) FROM req WHERE age_h >= 24),\n    'overdue_open', (SELECT count(*) FROM req WHERE action_ref IS NULL AND NOT recipient_retired),\n    'misnamed', (SELECT count(*) FROM exc WHERE reason IN ('NONCONFORMING_REQUEST_NAME','NONCONFORMING_RESPONSE_NAME','WRONG_INBOX')),\n    'legacy', (SELECT count(*) FROM exc WHERE reason='NONCONFORMING_LEGACY'),\n    'quarantined', (SELECT count(*) FROM exc WHERE reason='IN_QUARANTINE'),\n    'exceptions_open', (SELECT count(*) FROM exc WHERE action_ref IS NULL AND reason <> 'NONCONFORMING_LEGACY'),\n    'orphan_responses', (SELECT count(*) FROM orph),\n    'multi_response', (SELECT count(*) FROM bus_ledger WHERE kind='REQUEST' AND multi_response),\n    'archive_candidates', (SELECT n FROM arch),\n    'chatgpt_actions_seen', (SELECT count(*) FROM act),\n    'closed_by_rule', (SELECT count(*) FROM bus_ledger WHERE state LIKE 'CLOSED_%')),\n  'todo_overdue_requests', (SELECT coalesce(json_agg(t ORDER BY t.created_at DESC), '[]'::json) FROM\n      (SELECT * FROM req WHERE action_ref IS NULL AND NOT recipient_retired ORDER BY created_at DESC LIMIT 50) t),\n  'todo_exceptions', (SELECT coalesce(json_agg(t ORDER BY t.created_at DESC), '[]'::json) FROM\n      (SELECT * FROM exc WHERE action_ref IS NULL AND reason <> 'NONCONFORMING_LEGACY' ORDER BY created_at DESC LIMIT 50) t),\n  'orphan_responses', (SELECT coalesce(json_agg(t ORDER BY t.created_at DESC), '[]'::json) FROM\n      (SELECT * FROM orph ORDER BY created_at DESC LIMIT 50) t),\n  'handled', (SELECT coalesce(json_agg(t), '[]'::json) FROM\n      (SELECT message_id AS original, action_ref FROM req WHERE action_ref IS NOT NULL\n       UNION ALL SELECT file_id, action_ref FROM exc WHERE action_ref IS NOT NULL) t)\n) AS report;",
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-1e7448733f25",
+      "name": "Health report data",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1800,
+        420
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// v0.3: one JSON file for ChatGPT; schema bus_health 1.0. Lists are capped at 50 (newest first); counts are complete.\nconst r = $input.first().json.report || {};\nconst now = $now.setZone('America/Los_Angeles');\nconst doc = {schema: 'bus_health 1.0', monitor: 'P12 – Message Bus Monitor v0.3.3', generated_at_utc: new Date().toISOString(),\n  generated_at_pt: now.toFormat('yyyy-LL-dd HH:mm ZZZZ'), next_report: 'hourly at :45, 07:45-19:45 PT',\n  action_id_convention: {reminder: 'MB-RMD-<original message_id>-<n>', forward: 'MB-FWD-<file_id>-<n>', ask_sender_to_resend: 'MB-ASK-<file_id>-<n>'},\n  notes: ['Read-only report. Originals are never moved or deleted.', 'Gemini is retired: its overdue requests are listed as recipient_retired and need no reminder.',\n          'NONCONFORMING_LEGACY files are excluded from todo lists.', 'MB-FWD-* forwards are tracked like normal requests (overdue if unanswered); MB-RMD-*/MB-ASK-* are not.', 'An item disappears from todo once a ChatGPT action file with the convention id is seen in the ledger.'],\n  ...r};\nconst s = JSON.stringify(doc, null, 1);\nreturn [{json: {bytes: s.length, counts: doc.counts}, binary: {data: {data: Buffer.from(s).toString('base64'), mimeType: 'application/json', fileName: 'BUS_HEALTH_LATEST.json', fileExtension: 'json'}}}];"
+      },
+      "id": "00000000-0000-4000-8000-64939d595a3d",
+      "name": "Build BUS_HEALTH_LATEST.json",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2020,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "update",
+        "fileId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "changeFileContent": true,
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-83eb055541c7",
+      "name": "Update 09_BUS_HEALTH/BUS_HEALTH_LATEST.json",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2240,
+        420
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Service Account (placeholder)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 min": {
+      "main": [
+        [
+          {
+            "node": "Config (folders, DRY_RUN)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config (folders, DRY_RUN)": {
+      "main": [
+        [
+          {
+            "node": "Drive files.list (paginated)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive files.list (paginated)": {
+      "main": [
+        [
+          {
+            "node": "Attach folder key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach folder key": {
+      "main": [
+        [
+          {
+            "node": "Classify + validate names",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify + validate names": {
+      "main": [
+        [
+          {
+            "node": "Upsert ledger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert ledger": {
+      "main": [
+        [
+          {
+            "node": "Link responses to requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Link responses to requests": {
+      "main": [
+        [
+          {
+            "node": "Exceptions query",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Archive candidates (DRY RUN)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Health report due?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exceptions query": {
+      "main": [
+        [
+          {
+            "node": "Build Russian digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Russian digest": {
+      "main": [
+        [
+          {
+            "node": "Notify Operator (DISABLED until T7 verified)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Operator (DISABLED until T7 verified)": {
+      "main": [
+        [
+          {
+            "node": "Mark notified (only after successful send)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Archive candidates (DRY RUN)": {
+      "main": [
+        [
+          {
+            "node": "Write dry-run manifest log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write dry-run manifest log": {
+      "main": [
+        [
+          {
+            "node": "MOVE to 06_ARCHIVE (DISABLED, needs Operator approval)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Health report due?": {
+      "main": [
+        [
+          {
+            "node": "Health report data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Health report data": {
+      "main": [
+        [
+          {
+            "node": "Build BUS_HEALTH_LATEST.json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build BUS_HEALTH_LATEST.json": {
+      "main": [
+        [
+          {
+            "node": "Update 09_BUS_HEALTH/BUS_HEALTH_LATEST.json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Los_Angeles",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

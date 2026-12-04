@@ -1,0 +1,1112 @@
+{
+  "id": "pfd940c582773f3c",
+  "name": "P12 – Commitments Extraction v1.20 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0 9 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "id": "00000000-0000-4000-8000-12fad79f8f62",
+      "name": "Cron (daily 9:00 PT)",
+      "position": [
+        22416,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "_Config",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "key",
+              "lookupValue": "MASTER_SWITCH"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-452718c76fd9",
+      "name": "Read Master Switch",
+      "position": [
+        22608,
+        128
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ms",
+              "leftValue": "={{ $json.value }}",
+              "rightValue": "ON",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "00000000-0000-4000-8000-9c55b1360bff",
+      "name": "Master Switch ON?",
+      "position": [
+        22816,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "My Active Queue",
+          "mode": "name"
+        },
+        "options": {
+          "dataLocationOnSheet": {
+            "values": {
+              "rangeDefinition": "specifyRangeA1",
+              "range": "A:R"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-b091fd540808",
+      "name": "Read MAQ Inbound",
+      "position": [
+        23008,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sent Map",
+          "mode": "name"
+        },
+        "options": {
+          "dataLocationOnSheet": {
+            "values": {
+              "rangeDefinition": "specifyRangeA1",
+              "range": "A:N"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-ff0d917fb0b9",
+      "name": "Read Sent Map Outbound",
+      "position": [
+        23008,
+        144
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "options": {
+          "dataLocationOnSheet": {
+            "values": {
+              "rangeDefinition": "specifyRangeA1",
+              "range": "A:A"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-69b71c4ded2b",
+      "name": "Read Scan Log",
+      "position": [
+        23008,
+        288
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Merge inbound (MAQ) + outbound (Sent Map) candidates, gate, dedup vs Scan Log, cap batch.\nconst SELF=['user@example.com','user@example.com','user@example.com','user@example.com','user@example.com'];\nconst NOREPLY=/(no-?reply|donotreply|notification|notify|mailer-daemon|servicem8|zendesk|@.*linkedin)/i;\nconst BATCH_CAP=15;\n// Bucket allowlist: only human/commitment-bearing buckets. Skip statements/notifications/promo/etc.\nconst BUCKET_ALLOW=new Set(['Personal','Work','Legal-Regulatory','Schedule/Reschedule','Job Offer']);\n\nfunction toISODate(s){\n  s=String(s||'').trim();\n  // ISO already?\n  let m=s.match(/^(\\d{4})-(\\d{2})-(\\d{2})/); if(m) return m[1]+'-'+m[2]+'-'+m[3];\n  // MAQ style MM-DD-YY- HH:MM  e.g. 06-30-26- 12:48\n  m=s.match(/^(\\d{2})-(\\d{2})-(\\d{2})/); if(m) return '20'+m[3]+'-'+m[1]+'-'+m[2];\n  return '';\n}\n\n// scanned set\nconst scanned=new Set();\ntry { for(const r of $('Read Scan Log').all()){ const mid=r.json.MessageId; if(mid) scanned.add(String(mid)); } }catch(e){}\n\nconst cands=[];\n\n// inbound from MAQ\ntry {\n  for(const r of $('Read MAQ Inbound').all()){\n    const j=r.json; const mid=String(j.MessageId||''); if(!mid) continue;\n    if(scanned.has(mid)) continue;\n    // Bucket-gate: only human/commitment-bearing buckets (skip statements/notifications/promo).\n    const bucket=String(j.Bucket||'').trim();\n    if(!BUCKET_ALLOW.has(bucket)) continue;\n    cands.push({ messageId:mid, direction_hint:'inbound', bucket:bucket,\n      email_date:toISODate(j.Timestamp), Subject:String(j.Subject||''),\n      ThreadId:String(j.ThreadId||''), _src:'MAQ' });\n  }\n}catch(e){}\n\n// outbound from Sent Map\ntry {\n  for(const r of $('Read Sent Map Outbound').all()){\n    const j=r.json; const mid=String(j.MessageId||''); if(!mid) continue;\n    if(scanned.has(mid)) continue;\n    const to=String(j.To||'').toLowerCase();\n    if(SELF.some(a=>to.includes(a))) continue;        // skip self-addressed\n    if(NOREPLY.test(to)) continue;                     // skip machine\n    cands.push({ messageId:mid, direction_hint:'outbound',\n      email_date:toISODate(j.SentAt), Subject:String(j.Subject||''),\n      ThreadId:String(j.ThreadId||''), _src:'SentMap' });\n  }\n}catch(e){}\n\n// newest-first so recent emails win the capped batch (undated sort last)\ncands.sort((a,b)=> String(b.email_date||'').localeCompare(String(a.email_date||'')));\n// cap batch\nconst batch=cands.slice(0,BATCH_CAP);\nreturn batch.map(c=>({json:c}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "00000000-0000-4000-8000-0980cf81e5a1",
+      "name": "Build Candidate List",
+      "position": [
+        23232,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $json.messageId }}",
+        "simple": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "id": "00000000-0000-4000-8000-91a00e0e95d3",
+      "name": "Gmail Get Message",
+      "position": [
+        23456,
+        128
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Gmail OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract clean plain-text body. v1.17: simple:true primary (n8n parses text/html, raw MIME\n// dropped at node = OOM fix). Robust to simple:false payload tree too. Attachments skipped in\n// collect(); sanitizeBody() strips residual MIME/base64/headers; body capped. Meta recovered\n// positionally from Build Candidate List (Lesson #25, batchSize=1). Dead Set-Test ref removed.\nfunction b64urlDecode(data){\n  if(!data) return '';\n  try { return Buffer.from(String(data).replace(/-/g,'+').replace(/_/g,'/'),'base64').toString('utf-8'); }\n  catch(e){ return ''; }\n}\nfunction stripHtml(h){\n  return String(h||'')\n    .replace(/<style[\\s\\S]*?<\\/style>/gi,' ').replace(/<script[\\s\\S]*?<\\/script>/gi,' ')\n    .replace(/<[^>]+>/g,' ')\n    .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>')\n    .replace(/\\s+/g,' ').trim();\n}\n// Attachment = filename set OR body.attachmentId present. Never pull its content.\nfunction isAttachment(part){\n  if(!part) return false;\n  if(part.filename && String(part.filename).trim().length>0) return true;\n  if(part.body && part.body.attachmentId) return true;\n  return false;\n}\nfunction collect(part, acc){\n  if(!part) return;\n  if(isAttachment(part)) return;                 // skip attachments entirely\n  const mt = part.mimeType || '';\n  if(part.body && part.body.data){\n    const dec = b64urlDecode(part.body.data);\n    if(mt==='text/plain') acc.plain.push(dec);\n    else if(mt==='text/html') acc.html.push(dec);\n    // no catch-all: inline base64 / non-text parts never enter the body\n  }\n  if(Array.isArray(part.parts)) for(const p of part.parts) collect(p, acc);\n}\nconst BODY_CAP=8000;\nfunction sanitizeBody(s){\n  let t=String(s||'');\n  t=t.replace(/^--[=_A-Za-z0-9.+/-]{10,}=*\\s*$/gm,' ');                                   // MIME boundary lines\n  t=t.replace(/^(Content-Type|Content-Transfer-Encoding|Content-Disposition|Content-ID|MIME-Version|X-[A-Za-z-]+):.*$/gim,' '); // orphan MIME headers\n  t=t.replace(/[A-Za-z0-9+/]{200,}={0,2}/g,' ');                                          // long base64 runs\n  t=t.replace(/\\[image:[^\\]]*\\]/gi,' ');                                                  // inline-image placeholders\n  t=t.replace(/\\r/g,'').replace(/[ \\t]+/g,' ').replace(/\\n{3,}/g,'\\n\\n').trim();\n  if(t.length>BODY_CAP) t=t.slice(0,BODY_CAP);\n  return t;\n}\n// Keep only the top (new) message; cut quoted reply history. Forwards are left intact\n// because the forwarded block IS the payload. Applies to inbound and outbound alike.\nfunction trimReplyChain(s, subject){\n  let t=String(s||'');\n  const isFwd = /^\\s*fwd:/i.test(subject||'')\n    || /-{3,}\\s*forwarded message\\s*-{3,}/i.test(t)\n    || /\\bbegin forwarded message\\b/i.test(t);\n  if(isFwd) return t;\n  const idx=[];\n  let m;\n  m=t.match(/(?:^|\\n)On\\s[\\s\\S]{1,400}?wrote:/); if(m) idx.push(m.index);   // Gmail attribution\n  m=t.match(/(?:^|\\n)>/); if(m) idx.push(m.index);                            // first quoted line\n  m=t.match(/(?:^|\\n)-{3,}\\s*Original Message\\s*-{3,}/i); if(m) idx.push(m.index);\n  m=t.match(/(?:^|\\n)\\s*\\*?From:\\*?\\s.*\\n\\s*\\*?(Sent|Date):/i); if(m) idx.push(m.index); // Outlook header block\n  m=t.match(/(?:^|\\n)-- ?\\n/); if(m) idx.push(m.index);                      // signature delimiter\n  m=t.match(/(?:^|\\n)\\s*Best regards,/i); if(m) idx.push(m.index);\n  m=t.match(/(?:^|\\n)\\s*Sincerely,/i); if(m) idx.push(m.index);\n  if(idx.length){\n    const cut=Math.min.apply(null, idx);\n    return t.slice(0,cut).trim();   // top message only; empty is correct for a pure quoted reply\n  }\n  return t;\n}\nfunction gmailDate(j, payload){\n  try { if(j && j.date){ const d=new Date(j.date); if(!isNaN(d)) return d.toISOString().slice(0,10); } } catch(e){}\n  try { if(j && j.internalDate){ const d=new Date(Number(j.internalDate)); if(!isNaN(d)) return d.toISOString().slice(0,10); } } catch(e){}\n  try { const hs=(payload && payload.headers)||[]; const h=hs.find(x=>(x.name||'').toLowerCase()==='date'); if(h && h.value){ const d=new Date(h.value); if(!isNaN(d)) return d.toISOString().slice(0,10); } } catch(e){}\n  try {\n    const blob = JSON.stringify(j)||'';\n    const m = blob.match(/[Dd]ate:\\s*([A-Z][a-z]{2},\\s*\\d{1,2}\\s+[A-Z][a-z]{2}\\s+\\d{4}\\s+\\d{2}:\\d{2}:\\d{2}\\s*[+\\-]\\d{4})/);\n    if(m){ const d=new Date(m[1]); if(!isNaN(d)) return d.toISOString().slice(0,10); }\n  } catch(e){}\n  return '';\n}\nfunction header(payload,name){\n  try { const h=(payload.headers||[]).find(x=>(x.name||'').toLowerCase()===name.toLowerCase()); return h?h.value:''; }\n  catch(e){ return ''; }\n}\n// Normalize n8n/mailparser 'from' shapes (string | {text} | {value:[{name,address}]}) to a clean line.\nfunction addr(x){\n  if(!x) return '';\n  if(typeof x==='string') return x;\n  if(typeof x.text==='string' && x.text.trim()) return x.text.trim();\n  if(Array.isArray(x.value) && x.value[0]){ const v=x.value[0]; return ((v.name?v.name+' ':'')+(v.address?'<'+v.address+'>':'')).trim(); }\n  if(x.address) return ((x.name?x.name+' ':'')+'<'+x.address+'>').trim();\n  return '';\n}\n\nconst out=[];\nconst items=$input.all();\nfor(let i=0;i<items.length;i++){\n  const j=items[i].json||{};\n  let meta={}; try{ meta=$('Build Candidate List').all()[i].json||{}; }catch(e){ meta={}; }\n\n  const payload=j.payload||{};\n  const acc={plain:[],html:[]};\n  collect(payload, acc);\n\n  let body='', body_source='NONE';\n  if(acc.plain.join('').trim().length>0){ body=acc.plain.join('\\n'); body_source='payload.text/plain'; }\n  else if(acc.html.join('').trim().length>0){ body=stripHtml(acc.html.join('\\n')); body_source='payload.text/html'; }\n  else if(typeof j.text==='string' && j.text.trim().length>0){ body=j.text; body_source='simple.text'; }\n  else if(typeof j.textHtml==='string' && j.textHtml.trim().length>0){ body=stripHtml(j.textHtml); body_source='simple.textHtml'; }\n  else if(typeof j.html==='string' && j.html.trim().length>0){ body=stripHtml(j.html); body_source='simple.html'; }\n  else if(typeof j.snippet==='string' && j.snippet.length>0){ body=j.snippet; body_source='snippet(FALLBACK)'; }\n\n  const subjRaw = header(payload,'Subject')\n    || (typeof j.subject==='string'?j.subject:'')\n    || meta.Subject || '';\n  body=trimReplyChain(body, subjRaw);\n  body=sanitizeBody(body);\n\n  const fromRaw = header(payload,'From') || addr(j.from) || meta.From || '';\n\n  out.push({ json: {\n    messageId: meta.messageId||j.id||'',\n    ThreadId: meta.ThreadId||'',\n    direction_hint: meta.direction_hint||'inbound',\n    email_date: gmailDate(j, payload) || meta.email_date || '',\n    _label: meta._label||'',\n    From: String(fromRaw),\n    Subject: String(subjRaw),\n    Body: body,\n    body_source,\n    body_len: body.length\n  }});\n}\nreturn out;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "00000000-0000-4000-8000-54ccd63a3f6a",
+      "name": "Extract Body (defensive)",
+      "position": [
+        23648,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// G5 mask (12.15): mask runs of 7+ digits in Body before external LLM. Fail-closed.\nfunction maskDigits(s){ return String(s||'').replace(/\\d{7,}/g,(m)=>'x'.repeat(m.length-4)+m.slice(-4)); }\nconst out=[];\nfor(const item of $input.all()){\n  const d=item.json||{};\n  let masked;\n  try { masked = maskDigits(d.Body); }\n  catch(e){ masked = ''; } // fail-closed: withhold body on error\n  out.push({ json: { ...d, Body: masked } });\n}\nreturn out;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "00000000-0000-4000-8000-7417eebdb283",
+      "name": "G5 Mask Body",
+      "position": [
+        23856,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-11a41a916ec3",
+      "name": "Read Prompts",
+      "position": [
+        23168,
+        288
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the OpenAI chat/completions requestBody for each email.\n// Reads commitments_v1 prompt text from Read Prompts (matches prompt_id startsWith 'commitments_',\n// ignores active flag — calibration uses the inactive draft on purpose).\nconst prompts = $('Read Prompts').all();\nconst row = prompts.find(r => typeof r.json.prompt_id === 'string' && r.json.prompt_id.startsWith('commitments_') && (r.json.active===true||r.json.active==='TRUE'||r.json.active==='true'||r.json.active===1));\nconst systemPrompt = (row && row.json && row.json.text) ? row.json.text\n  : 'FALLBACK: commitments_ prompt missing from Prompts tab. Return {\"has_commitment\":false,\"commitments\":[]}.';\n\nconst out = [];\nconst _cands = $('Build Candidate List').all();\nconst _items = $input.all();\nfor (let _k=0; _k<_items.length; _k++) {\n  const item = _items[_k];\n  const d = item.json || {};\n  // FIX #3: recover candidate-origin fields stripped at Gmail node (Lesson #25), positional (batchSize=1)\n  const _c = (_cands[_k] && _cands[_k].json) ? _cands[_k].json : {};\n  if(!d.ThreadId && _c.ThreadId) d.ThreadId = _c.ThreadId;\n  if(!d.email_date && _c.email_date) d.email_date = _c.email_date;\n  if(!d.direction_hint && _c.direction_hint) d.direction_hint = _c.direction_hint;\n  const userContent = 'Email date: ' + (d.email_date||'') +\n    '\\ndirection_hint: ' + (d.direction_hint||'inbound') +\n    '\\nFrom: ' + (d.From||'') +\n    '\\nSubject: ' + (d.Subject||'') +\n    '\\n\\nBODY:\\n' + (d.Body||'');\n  const requestBody = JSON.stringify({\n    model: 'gpt-5.4-nano',\n    messages: [\n      { role: 'system', content: systemPrompt },\n      { role: 'user', content: userContent }\n    ],\n    response_format: { type: 'json_object' }\n  });\n  out.push({ json: { ...d, requestBody, _prompt_loaded: !!(row && row.json && row.json.text) } });\n}\nreturn out;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "00000000-0000-4000-8000-aa2ae55731dd",
+      "name": "Build OpenAI Request",
+      "position": [
+        24048,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.requestBody }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "00000000-0000-4000-8000-0ef221afd021",
+      "name": "gpt-5-mini Extract",
+      "position": [
+        24256,
+        128
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "OpenAI API (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse gpt-5-mini output. Recover meta by POSITIONAL index k (batchSize=1 preserves order),\n// not pairedItem (retry/continueRegularOutput breaks pairedItem chain). Strip markdown fences.\nfunction stripFence(s){ return String(s||'').replace(/^\\s*```(?:json)?\\s*/i,'').replace(/\\s*```\\s*$/,'').trim(); }\nconst out = [];\nconst items = $input.all();\nconst src = $('Build OpenAI Request').all();\nfor (let k=0;k<items.length;k++){\n  const j = items[k].json || {};\n  const meta = (src[k] && src[k].json) ? src[k].json : {};\n\n  // v1.18: distinguish \"model found nothing\" from \"the call never produced output\".\n  // gpt-5-mini Extract carries continueRegularOutput, so a failed HTTP request arrives here\n  // with no .choices at all. The old code left parse_error null in that case, making a dead\n  // call indistinguishable from an empty result - and the item still reached Append to Scan\n  // Log, permanently marking the email scanned. Dedup is email-level, so it was never re-read.\n  const hasChoices = !!(j.choices && j.choices[0] && j.choices[0].message);\n  const content = hasChoices ? j.choices[0].message.content : null;\n  let parsed=null, parse_error=null;\n  try { if(content) parsed = JSON.parse(stripFence(content)); }\n  catch(e){ parse_error=String(e); }\n  const extraction_ok = !!(hasChoices && content && parsed && !parse_error);\n  const extraction_error = extraction_ok ? '' : String(\n    (j.error && (j.error.message || j.error)) || j.message ||\n    (!hasChoices ? 'no choices in response (call failed or empty)' :\n     !content ? 'empty content' : parse_error || 'unparsable output')).slice(0,200);\n\n  const commitments = (parsed && Array.isArray(parsed.commitments)) ? parsed.commitments : [];\n  const banded = commitments.map(c => {\n    const conf = typeof c.confidence==='number' ? c.confidence : 0;\n    let band='trust'; if(conf<0.4) band='drop'; else if(conf<0.7) band='GRAY_needs_verifier';\n    return { ...c, _confidence_band: band };\n  });\n\n  out.push({ json: {\n    messageId: meta.messageId || '',\n    ThreadId: meta.ThreadId || '',\n    email_date: meta.email_date || '',\n    Subject: meta.Subject || '',\n    direction_hint: meta.direction_hint || '',\n    body_source: meta.body_source || '',\n    body_len: meta.body_len || 0,\n    has_commitment: parsed ? !!parsed.has_commitment : false,\n    commitment_count: banded.length,\n    commitments: banded,\n    parse_error,\n    _extraction_ok: extraction_ok,\n    _extraction_error: extraction_error\n  }});\n}\nreturn out;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "00000000-0000-4000-8000-fe0f729c139c",
+      "name": "Parse + Band",
+      "position": [
+        24448,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build Anthropic verify request for emails that have >=1 extracted commitment.\nconst SYSTEM = \"You are a strict verifier for an email-commitment extractor. A weaker model (gpt-5-mini) extracted candidate commitments from an email. For EACH candidate, decide KEEP or REJECT.\\n\\nA genuine commitment is a SPECIFIC person's promise/obligation, OR a SUBSTANTIVE request directed at a party, to perform a SPECIFIC, TRACKABLE action or decision (send a document, review a draft, deliver work, sign an agreement, pay, confirm specific terms, schedule a concrete meeting).\\n\\nKEEP a candidate if it is any of:\\n- A concrete future promise of a substantive action (\\\"I will send the contract\\\", \\\"I'll review the draft and send comments\\\").\\n- A CONDITIONAL commitment to a substantive action - the condition does NOT disqualify it. \\\"Once we agree on the language, we can both sign it\\\" -> KEEP (signing is substantive). \\\"After I review, I'll send revisions\\\" -> KEEP.\\n- A SUBSTANTIVE REQUEST/ASK directed at a party to perform a specific consequential action or make a specific decision - regardless of direction. \\\"Please prepare a draft of the agreement\\\" -> KEEP. \\\"Please confirm the proposed payment terms\\\" -> KEEP (confirming specific financial terms is consequential). \\\"Let me know when you return so I can introduce you\\\" -> KEEP (concrete follow-up tied to an action).\\n\\nREJECT a candidate if it is any of:\\n- TRIVIAL / EPHEMERAL: \\\"Let me check\\\", \\\"I'll join in a bit\\\", \\\"give me a sec\\\" - real-time micro-actions, no trackable deliverable.\\n- GENERIC WILLINGNESS / AVAILABILITY OFFER: \\\"I'd be happy to put you in touch\\\", \\\"I'm here if you need anything\\\", \\\"I will be happy to coordinate\\\", \\\"happy to help\\\" - expressions of willingness, not concrete committed actions.\\n- VAGUE AVAILABILITY-SHARING REQUEST: \\\"let me know your availability\\\", \\\"tell me when works for you\\\", \\\"I'm flexible\\\" - vague logistics with no concrete decision or deliverable. (This differs from a substantive request like \\\"confirm the specific schedule/terms\\\" which is KEPT.)\\n- SOFT INTENT / pleasantry: \\\"let me know if questions\\\", \\\"consider leaving a review\\\", \\\"looking forward to\\\".\\n- SYSTEM / AUTOMATED / PROCEDURAL outcome the writer merely reports (\\\"the system will reflect the update\\\", \\\"your subscription will renew\\\", \\\"the amount will terminate\\\") - not a personal promise.\\n- THIRD-PARTY / EVENT-PROGRAMME / LOGISTICS ANNOUNCEMENT: the obligated or requested party is NOT a participant in this correspondence (not the sender, not the recipient) - it describes what an organization, event, or system will do as a programme/service announcement. \\\"The venue will provide interpretation services at the event\\\", \\\"Shuttle service operates 8:00-8:45 AM\\\", \\\"The organizers will sell refreshments on site\\\", \\\"Provide a First Aid Booth during the event\\\", \\\"Distribute badges to each attendee\\\" -> REJECT. These are event/programme logistics, NOT an interpersonal commitment owed to or by a party in this thread. CRITICAL TEST: a genuine commitment has an obligated/requested party who is a PARTICIPANT in this email exchange (the sender promising the recipient, or the sender requesting the recipient). If the actor is a third party (an organization, department, 'the venue', 'the organizer', 'the system') described in an announcement/bulletin, REJECT regardless of how specific or trackable it sounds.\\n- PURE PAST/PRESENT: \\\"I confirm acceptance\\\", \\\"I have reviewed\\\" - not a future action.\\n- QUOTED HISTORY: drawn from quoted/forwarded prior messages rather than the new message.\\n\\nDecision principle: KEEP substantive promises, conditional substantive commitments, and substantive requests/decisions WHERE THE OBLIGATED/REQUESTED PARTY IS A PARTICIPANT IN THIS EMAIL EXCHANGE. REJECT event/programme/logistics announcements where the actor is a third party (organization, event, system) not in this correspondence, however specific. REJECT triviality, vague willingness/availability, soft intent, system notifications, and past/present statements. When a request concerns a SPECIFIC consequential decision or deliverable, KEEP; when it is vague availability/logistics, REJECT.\\n\\nOUTPUT JSON only:\\n{\\n  \\\"verdicts\\\": [\\n    { \\\"index\\\": <int 0-based position>, \\\"decision\\\": \\\"KEEP\\\"|\\\"REJECT\\\", \\\"reason\\\": \\\"<one sentence>\\\" }\\n  ]\\n}\\nOne verdict per candidate, in order. JSON only, no prose, no markdown fences.\";\nconst out = [];\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  const commitments = Array.isArray(j.commitments) ? j.commitments : [];\n  if (commitments.length === 0) {\n    // nothing to verify — pass through with empty verdicts\n    out.push({ json: { ...j, _verify_skipped: true } });\n    continue;\n  }\n  // Build candidate list text\n  const candList = commitments.map((c,i) =>\n    `[${i}] text=\"${c.commitment_text}\" | direction=${c.direction} | trigger=${c.commitment_trigger} | conf=${c.confidence}`\n  ).join('\\n');\n  const userMessage =\n    'EMAIL SUBJECT: ' + (j.Subject||'') + '\\n' +\n    'DIRECTION: ' + (j.direction_hint||'') + '\\n\\n' +\n    'CANDIDATE COMMITMENTS (verify each):\\n' + candList + '\\n\\n' +\n    '(Judge each candidate on its own text; reject trivial/availability/soft/system/past/quoted items.)';\n  const requestBody = JSON.stringify({\n    model: 'claude-sonnet-4-6',\n    max_tokens: 600,\n    system: SYSTEM,\n    messages: [ { role: 'user', content: userMessage } ]\n  });\n  out.push({ json: { ...j, requestBody, _verify_skipped: false } });\n}\nreturn out;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "00000000-0000-4000-8000-21bd2d4c87df",
+      "name": "Build Claude Verify",
+      "position": [
+        24656,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-req",
+              "leftValue": "={{ $json._verify_skipped }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "00000000-0000-4000-8000-4fe493b75bd9",
+      "name": "Has Commitments?",
+      "position": [
+        24848,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.requestBody }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 3000
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "00000000-0000-4000-8000-31a64c18e893",
+      "name": "Claude Verify",
+      "position": [
+        25056,
+        48
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Anthropic API (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Apply Claude verdicts. Single recovery from Build Claude Verify (proven). Emit ALL fields\n// + full kept commitment objects so downstream Build nodes read $json directly (no 2nd itemMatching).\nfunction stripFence(s){ return String(s||'').replace(/^\\s*```(?:json)?\\s*/i,'').replace(/\\s*```\\s*$/,'').trim(); }\nconst out=[];\nconst items=$input.all();\nfor(let k=0;k<items.length;k++){\n  const item=items[k]; const j=item.json||{};\n  // FIX v1.17.5: recover base by pairedItem (itemMatching), NOT positional index.\n  // Apply Verdict has 2 inputs (Claude Verify + Has Commitments? false) -> runs per-branch;\n  // positional k misaligns across the split and cross-attributes meta/commitments. Lesson #25.\n  let base=null;\n  try { const _m=$('Build Claude Verify').itemMatching(k); if(_m&&_m.json) base=_m.json; } catch(e){ base=null; }\n  if(!base) base=j;\n\n  const commitments=Array.isArray(base.commitments)?base.commitments:[];\n  let verdicts=[], claude_error=null;\n  const content=(j.content && j.content[0] && j.content[0].text)||null;\n  if(content){ try{ const p=JSON.parse(stripFence(content)); verdicts=Array.isArray(p.verdicts)?p.verdicts:[]; }catch(e){ claude_error=String(e); } }\n\n  let keptFull;\n  if(verdicts.length>0){\n    const keepIdx=new Set(verdicts.filter(v=>v.decision==='KEEP').map(v=>v.index));\n    keptFull=commitments.filter((_,i)=>keepIdx.has(i));\n  } else { keptFull=commitments; }  // no verdicts (skipped/error) -> keep gpt output\n\n  out.push({ json:{\n    messageId: base.messageId||'',\n    direction_hint: base.direction_hint||'',\n    source_thread_id: base.ThreadId||'',\n    email_date: base.email_date||'',\n    Subject: base.Subject||'',\n    gpt_count: commitments.length,\n    kept_count: keptFull.length,\n    kept_full: keptFull,          // FULL objects for Build Commitment Rows\n    claude_error\n  }});\n}\nreturn out;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "00000000-0000-4000-8000-589ea290ed10",
+      "name": "Apply Verdict",
+      "position": [
+        25248,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build Commitments rows from Apply Verdict output ($json directly). No itemMatching.\nfunction nowISO(){ return new Date().toISOString(); }\nconst crypto = require('crypto');\n// Deterministic id from normalized commitment_text (order-independent; survives GPT non-determinism).\nfunction normText(s){ return String(s||'').toLowerCase().replace(/[\\s]+/g,' ').replace(/[^\\w ]+/g,'').trim(); }\nfunction hash8(s){ return crypto.createHash('sha256').update(normText(s)).digest('hex').slice(0,8); }\n// Robust recovery: map messageId -> email_date/ThreadId from Extract Body (stable key, not position).\nconst _eb = $('Extract Body (defensive)').all();\nconst _dateByMid = {};\nfor(const it of _eb){ const jj=it.json||{}; if(jj.messageId){ _dateByMid[String(jj.messageId)] = { email_date: jj.email_date||'', ThreadId: jj.ThreadId||'' }; } }\nconst out=[];\nfor(const item of $input.all()){\n  const j=item.json||{};\n  const mid=j.messageId||'';\n  const surface=(j.direction_hint==='outbound')?'outbound':'inbound';\n  const _rec=_dateByMid[String(mid)]||{};\n  const thread=j.source_thread_id || _rec.ThreadId || '';\n  const emailDate=j.email_date || _rec.email_date || '';\n  const kept=Array.isArray(j.kept_full)?j.kept_full:[];\n  let idx=0;\n  for(const c of kept){\n    out.push({ json:{\n      commitment_id: mid+'_'+hash8(c.commitment_text),\n      direction: c.direction||'',\n      source_surface: surface,\n      commitment_trigger: c.commitment_trigger||'',\n      commitment_text: c.commitment_text||'',\n      counterparty: c.counterparty||'',\n      source_thread_id: thread,\n      email_date: emailDate,\n      source_message_ref: mid,\n      deadline: c.deadline||'',\n      deadline_explicit: (c.deadline_explicit===true)?'TRUE':'FALSE',\n      extraction_confidence: (typeof c.confidence==='number'?c.confidence:''),\n      commitment_state: 'tracking',\n      extracted_at: nowISO(),\n      surfaced_last_at: '',\n      resolved_at: ''\n    }});\n    idx++;\n  }\n}\nreturn out;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "00000000-0000-4000-8000-e03e6e29b46e",
+      "name": "Build Commitment Rows",
+      "position": [
+        25456,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "commitment_id": "={{ $json.commitment_id }}",
+            "direction": "={{ $json.direction }}",
+            "source_surface": "={{ $json.source_surface }}",
+            "commitment_trigger": "={{ $json.commitment_trigger }}",
+            "commitment_text": "={{ $json.commitment_text }}",
+            "counterparty": "={{ $json.counterparty }}",
+            "source_thread_id": "={{ $json.source_thread_id }}",
+            "source_message_ref": "={{ $json.source_message_ref }}",
+            "deadline": "={{ $json.deadline }}",
+            "deadline_explicit": "={{ $json.deadline_explicit }}",
+            "extraction_confidence": "={{ $json.extraction_confidence }}",
+            "commitment_state": "={{ $json.commitment_state }}",
+            "extracted_at": "={{ $json.extracted_at }}",
+            "surfaced_last_at": "={{ $json.surfaced_last_at }}",
+            "resolved_at": "={{ $json.resolved_at }}",
+            "email_date": "={{ $json.email_date }}"
+          },
+          "schema": [
+            {
+              "id": "commitment_id",
+              "displayName": "commitment_id",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "direction",
+              "displayName": "direction",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_surface",
+              "displayName": "source_surface",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "commitment_trigger",
+              "displayName": "commitment_trigger",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "commitment_text",
+              "displayName": "commitment_text",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "counterparty",
+              "displayName": "counterparty",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_thread_id",
+              "displayName": "source_thread_id",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_message_ref",
+              "displayName": "source_message_ref",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "deadline",
+              "displayName": "deadline",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "deadline_explicit",
+              "displayName": "deadline_explicit",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "extraction_confidence",
+              "displayName": "extraction_confidence",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "commitment_state",
+              "displayName": "commitment_state",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "extracted_at",
+              "displayName": "extracted_at",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "surfaced_last_at",
+              "displayName": "surfaced_last_at",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "resolved_at",
+              "displayName": "resolved_at",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email_date",
+              "displayName": "email_date",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "matchingColumns": [
+            "commitment_id"
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-5d3dbbb3e651",
+      "name": "Append to Commitments",
+      "position": [
+        25648,
+        48
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build Scan Log rows from Apply Verdict output ($json directly). No itemMatching.\nfunction nowISO(){ return new Date().toISOString(); }\nconst out=[];\nfor(const item of $input.all()){\n  const j=item.json||{};\n  out.push({ json:{\n    MessageId: j.messageId||'',\n    source_surface: (j.direction_hint==='outbound')?'outbound':'inbound',\n    direction_hint: j.direction_hint||'',\n    scanned_at: nowISO(),\n    commitment_count: (typeof j.gpt_count==='number'?j.gpt_count:0),\n    kept_count: (typeof j.kept_count==='number'?j.kept_count:0)\n  }});\n}\nreturn out;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "00000000-0000-4000-8000-88a3ea081083",
+      "name": "Build Scan Log Rows",
+      "position": [
+        25456,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "MessageId": "={{ $json.MessageId }}",
+            "source_surface": "={{ $json.source_surface }}",
+            "direction_hint": "={{ $json.direction_hint }}",
+            "scanned_at": "={{ $json.scanned_at }}",
+            "commitment_count": "={{ $json.commitment_count }}",
+            "kept_count": "={{ $json.kept_count }}"
+          },
+          "schema": [
+            {
+              "id": "MessageId",
+              "displayName": "MessageId",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_surface",
+              "displayName": "source_surface",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "direction_hint",
+              "displayName": "direction_hint",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "scanned_at",
+              "displayName": "scanned_at",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "commitment_count",
+              "displayName": "commitment_count",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "kept_count",
+              "displayName": "kept_count",
+              "required": false,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-82b51c3764a5",
+      "name": "Append to Scan Log",
+      "position": [
+        25648,
+        208
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ce118ok0000000000001",
+              "leftValue": "={{ $json._extraction_ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        24466,
+        128
+      ],
+      "id": "00000000-0000-4000-8000-bbc98fbed334",
+      "name": "Extraction OK?"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Truncation must cut by CODE POINTS: String.slice cuts UTF-16 units and an emoji is\n// two, so a fixed cut can leave a lone surrogate - invalid UTF-8, and Telegram answers\n// \"Bad request\". Cost SMS Notifier row 96 three retries on 2026-08-07. safeTg is the\n// belt-and-braces strip for surrogates arriving broken from the source.\nfunction cut(s,n){ return Array.from(String(s==null?'':s)).slice(0,n).join(''); }\nfunction safeTg(s){ return String(s==null?'':s).replace(/[\\uD800-\\uDBFF](?![\\uDC00-\\uDFFF])/g,'').replace(/(^|[^\\uD800-\\uDBFF])[\\uDC00-\\uDFFF]/g,'$1'); }\n// One digest per run, never one message per failed email.\nconst rows = $input.all().map(i => i.json).filter(r => r && r.messageId !== undefined);\nif (!rows.length) return [];\nconst e = v => String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');\nconst shown = rows.slice(0,10).map(r =>\n  '\\u2022 ' + e(cut(r.Subject||'(no subject)',60)) +\n  '  [' + e(r.messageId||'?') + ']' +\n  (r._extraction_error ? '\\n   ' + e(r._extraction_error) : ''));\nconst text = '\\u26a0\\ufe0f <b>Commitments Extraction: ' + rows.length +\n  ' email(s) FAILED extraction</b>\\n\\nThey were NOT written to the Scan Log, so they retry on the next daily run.\\n\\n' +\n  shown.join('\\n') + (rows.length>10 ? '\\n+' + (rows.length-10) + ' more' : '') +\n  '\\n\\nIf this repeats, the extractor call or its credential is broken.';\nreturn [{ json: { text: safeTg(text), failed_count: rows.length } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        24466,
+        328
+      ],
+      "id": "00000000-0000-4000-8000-c066150c1c10",
+      "name": "Build Extraction Failure Alert"
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        24666,
+        328
+      ],
+      "id": "00000000-0000-4000-8000-42693b229f1c",
+      "name": "Alert Extraction Failures",
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Cron (daily 9:00 PT)": {
+      "main": [
+        [
+          {
+            "node": "Read Master Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Master Switch": {
+      "main": [
+        [
+          {
+            "node": "Master Switch ON?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Candidate List": {
+      "main": [
+        [
+          {
+            "node": "Gmail Get Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Get Message": {
+      "main": [
+        [
+          {
+            "node": "Extract Body (defensive)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Body (defensive)": {
+      "main": [
+        [
+          {
+            "node": "G5 Mask Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build OpenAI Request": {
+      "main": [
+        [
+          {
+            "node": "gpt-5-mini Extract",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gpt-5-mini Extract": {
+      "main": [
+        [
+          {
+            "node": "Parse + Band",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse + Band": {
+      "main": [
+        [
+          {
+            "node": "Extraction OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Claude Verify": {
+      "main": [
+        [
+          {
+            "node": "Has Commitments?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Commitments?": {
+      "main": [
+        [
+          {
+            "node": "Claude Verify",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Apply Verdict",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Verify": {
+      "main": [
+        [
+          {
+            "node": "Apply Verdict",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Verdict": {
+      "main": [
+        [
+          {
+            "node": "Build Commitment Rows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Scan Log Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Commitment Rows": {
+      "main": [
+        [
+          {
+            "node": "Append to Commitments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Scan Log Rows": {
+      "main": [
+        [
+          {
+            "node": "Append to Scan Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Master Switch ON?": {
+      "main": [
+        [
+          {
+            "node": "Read MAQ Inbound",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read MAQ Inbound": {
+      "main": [
+        [
+          {
+            "node": "Read Sent Map Outbound",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Sent Map Outbound": {
+      "main": [
+        [
+          {
+            "node": "Read Scan Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "G5 Mask Body": {
+      "main": [
+        [
+          {
+            "node": "Build OpenAI Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Scan Log": {
+      "main": [
+        [
+          {
+            "node": "Read Prompts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Prompts": {
+      "main": [
+        [
+          {
+            "node": "Build Candidate List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraction OK?": {
+      "main": [
+        [
+          {
+            "node": "Build Claude Verify",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Extraction Failure Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Extraction Failure Alert": {
+      "main": [
+        [
+          {
+            "node": "Alert Extraction Failures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

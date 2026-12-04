@@ -1,0 +1,147 @@
+{
+  "id": "pfe67ddf5ce66f06",
+  "name": "P12 – Audit Verify Heartbeat v1.2 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0 8 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "id": "00000000-0000-4000-8000-279b8428401a",
+      "name": "Cron (daily 8:00 PT)",
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "_Config",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "key",
+              "lookupValue": "chain_verification_status"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "id": "00000000-0000-4000-8000-121502be6cb6",
+      "name": "Read Verify Status",
+      "position": [
+        208,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// parse_mode is HTML on the Telegram node: escape the three HTML characters so\n// identifiers keep their underscores and brackets (chain_verification_status,\n// keys=[...]) instead of being consumed as markup.\nfunction escH(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }\n// Dead-man's-switch: alert if last verifier completion older than THRESHOLD_DAYS or missing.\nconst THRESHOLD_DAYS = 8;\nconst items=$input.all();\nconst j=(items[0]&&items[0].json)||{};\nconst val=String(j.value||'');\nconst m=val.match(/(\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z)/);\nlet alert=null;\nif(!m){\n  alert = 'Audit Chain Verify HEARTBEAT ALERT: chain_verification_status missing or has no timestamp in _Config (value: '+(val||'<empty>')+'). Verifier may have never completed or key was removed.';\n} else {\n  const last=new Date(m[1]);\n  const ageDays=(Date.now()-last.getTime())/86400000;\n  if(isNaN(last.getTime())){\n    alert='Audit Chain Verify HEARTBEAT ALERT: unparseable timestamp in chain_verification_status: '+val;\n  } else if(ageDays > THRESHOLD_DAYS){\n    alert='Audit Chain Verify HEARTBEAT ALERT: last completed verification is '+ageDays.toFixed(1)+' days old ('+m[1]+'), threshold '+THRESHOLD_DAYS+'d. Verifier is silently not completing (crash/deactivation). INVESTIGATE.';\n  }\n}\nif(!alert) return [];   // healthy -> no output -> no message\nreturn [{json:{text:alert}}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "00000000-0000-4000-8000-1cbd86c36b82",
+      "name": "Check Staleness",
+      "position": [
+        432,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "parse_mode": "HTML",
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "id": "00000000-0000-4000-8000-67d59610f59c",
+      "name": "Telegram Alert",
+      "position": [
+        640,
+        0
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Cron (daily 8:00 PT)": {
+      "main": [
+        [
+          {
+            "node": "Read Verify Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Verify Status": {
+      "main": [
+        [
+          {
+            "node": "Check Staleness",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Staleness": {
+      "main": [
+        [
+          {
+            "node": "Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

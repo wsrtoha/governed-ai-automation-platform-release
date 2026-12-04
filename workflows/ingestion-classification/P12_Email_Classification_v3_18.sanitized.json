@@ -1,0 +1,2999 @@
+{
+  "id": "pf5a5adeacfe0266",
+  "name": "P12 – Email Classification v3.18 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "key",
+              "lookupValue": "classification_workflow_active"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -14448,
+        1248
+      ],
+      "id": "00000000-0000-4000-8000-03a952d6cdd1",
+      "name": "Read Classification Switch",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-6bacd5889108",
+              "leftValue": "={{ String($json.value || '').toUpperCase() }}",
+              "rightValue": "ON",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -14320,
+        1584
+      ],
+      "id": "00000000-0000-4000-8000-ca362935147e",
+      "name": "Classification Switch ON?"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "key",
+              "lookupValue": "MASTER_SWITCH"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -14176,
+        1312
+      ],
+      "id": "00000000-0000-4000-8000-e95024afe03b",
+      "name": "Read Master Switch",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-cefff00ec104",
+              "leftValue": "={{ String($json.value || '').toUpperCase() }}",
+              "rightValue": "ON",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -14016,
+        1648
+      ],
+      "id": "00000000-0000-4000-8000-90b4af054ce3",
+      "name": "Master Switch ON?"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "Ingested"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -13872,
+        1328
+      ],
+      "id": "00000000-0000-4000-8000-16201eeb14c1",
+      "name": "Read Ingest Log",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "options": {
+          "dataLocationOnSheet": {
+            "values": {
+              "rangeDefinition": "specifyRangeA1",
+              "range": "A:A"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -13728,
+        1696
+      ],
+      "id": "00000000-0000-4000-8000-bfaad9d79abd",
+      "name": "Read Classification Log",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Phase C: Filter Ingest Log rows\n// Conditions: Status=Ingested AND not в Classification Log AND IngestTimestamp >5 min old\n\nconst ingestRows = $('Read Ingest Log').all();\nconst classRows = $('Read Classification Log').all();\n\n// Build existing MessageId set от Classification Log\nconst classifiedIds = new Set();\nfor (const r of classRows) {\n  if (r && r.json && r.json.MessageId) {\n    classifiedIds.add(r.json.MessageId);\n  }\n}\n\n// Settle window: 5 minutes (300000 ms)\nconst SETTLE_MS = 5 * 60 * 1000;\nconst nowMs = Date.now();\n\nconst output = [];\n\nfor (const r of ingestRows) {\n  if (!r || !r.json) continue;\n  const data = r.json;\n  \n  if (!data.MessageId) continue;\n  \n  // Status check - only Ingested rows  \n  if (data.Status !== 'Ingested') continue;\n  \n  // Dedup check - skip if already в Classification Log\n  if (classifiedIds.has(data.MessageId)) continue;\n  \n  // Settle window check\n  const ingestTs = data.IngestTimestamp;\n  if (ingestTs) {\n    // IngestTimestamp format: '05-19-26- 23:40' (PT)\n    // Parse: MM-DD-YY- HH:mm\n    const match = String(ingestTs).match(/(\\d{2})-(\\d{2})-(\\d{2})- (\\d{2}):(\\d{2})/);\n    if (match) {\n      const [_, mm, dd, yy, hh, min] = match;\n      const year = 2000 + parseInt(yy);\n      // Treat as PT timezone - approximate UTC offset (-7 PDT or -8 PST)\n      // For settle window approximation 5 min, the offset не critical\n      const ingestDate = new Date(year, parseInt(mm)-1, parseInt(dd), parseInt(hh), parseInt(min));\n      const ageMs = nowMs - ingestDate.getTime();\n      if (ageMs < SETTLE_MS) continue;  // Too fresh, settle window not passed\n    }\n  }\n  \n  output.push({json: data});\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -13568,
+        1344
+      ],
+      "id": "00000000-0000-4000-8000-3a3914ab5ec2",
+      "name": "Filter Unclassified (Settle Window)"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -13408,
+        1696
+      ],
+      "id": "00000000-0000-4000-8000-045cfe86fd9d",
+      "name": "Read Sender Rules",
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -13264,
+        1376
+      ],
+      "id": "00000000-0000-4000-8000-d5032f09b58c",
+      "name": "Read Prompts",
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Phase C: Apply Item F Layer 1 Sender Rules SKIP path\n// Match sender + subject against active rules, first-match-wins\n// Actions: SKIP, CREATE_TASK_DIRECT, ESCALATE_TO_LLM\n// v2.5.3 FIX: regex matching (was broken substring .includes) — ported from Triage v3 proven logic\n\nconst items = $('Filter Unclassified (Settle Window)').all();\nconst rules = $('Read Sender Rules').all();\n\n// Filter active rules\nconst activeRules = [];\nfor (const r of rules) {\n  if (!r || !r.json) continue;\n  const rd = r.json;\n  const active = rd.Active;\n  if (active === true || String(active).toUpperCase() === 'TRUE') {\n    activeRules.push(rd);\n  }\n}\n\nconst output = [];\n\nfor (const item of items) {\n  if (!item || !item.json) continue;\n  const email = item.json;\n\n  // Match against RAW values; regex 'i' flag handles case-insensitivity\n  const from = String(email.From || '');\n  const subject = String(email.Subject || '');\n\n  // First-match-wins\n  let matchedRule = null;\n  for (const rule of activeRules) {\n    const sp = String(rule.sender_pattern || '').trim();\n    const sub = String(rule.subject_pattern || '').trim();\n\n    let senderMatch = false;\n    let subjectMatch = false;\n\n    if (sp) {\n      try { senderMatch = new RegExp(sp, 'i').test(from); }\n      catch (e) { senderMatch = false; } // invalid regex treated as no match\n    }\n    if (sub) {\n      try { subjectMatch = new RegExp(sub, 'i').test(subject); }\n      catch (e) { subjectMatch = false; }\n    }\n\n    // Match logic:\n    // - Both populated -> AND (both must match)\n    // - Only sender populated -> sender match\n    // - Only subject populated -> subject match\n    if (sp && sub) {\n      if (senderMatch && subjectMatch) { matchedRule = rule; break; }\n    } else if (sp && !sub) {\n      if (senderMatch) { matchedRule = rule; break; }\n    } else if (!sp && sub) {\n      if (subjectMatch) { matchedRule = rule; break; }\n    }\n  }\n\n  if (matchedRule) {\n    const action = String(matchedRule.action || '').toUpperCase().trim();\n    const crypto = require('crypto');\n    const ruleKey = (matchedRule.sender_pattern || '') + '|' + (matchedRule.subject_pattern || '');\n    const ruleHash = crypto.createHash('sha256').update(ruleKey, 'utf8').digest('hex').substring(0, 8);\n\n    output.push({\n      json: {\n        ...email,\n        _matched_rule: matchedRule,\n        _matched_action: action,\n        _rule_id: ruleHash,\n        _routing: action\n      }\n    });\n  } else {\n    output.push({\n      json: {\n        ...email,\n        _matched_rule: null,\n        _matched_action: 'NO_MATCH',\n        _rule_id: '',\n        _routing: 'LLM_CLASSIFY'\n      }\n    });\n  }\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -13120,
+        1728
+      ],
+      "id": "00000000-0000-4000-8000-867ee2d92ce1",
+      "name": "Apply Item F Layer 1"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "00000000-0000-4000-8000-5395683a8f44",
+                    "leftValue": "={{ $json._routing }}",
+                    "rightValue": "SKIP",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "00000000-0000-4000-8000-65cf8396b121",
+                    "leftValue": "={{ $json._routing }}",
+                    "rightValue": "CREATE_TASK_DIRECT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "00000000-0000-4000-8000-02d4cac3bba6",
+                    "leftValue": "={{ $json._routing }}",
+                    "rightValue": "ESCALATE_TO_LLM",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "00000000-0000-4000-8000-c6ab84654537",
+                    "leftValue": "={{ $json._routing }}",
+                    "rightValue": "LLM_CLASSIFY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "allMatchingOutputs": false
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -12976,
+        1328
+      ],
+      "id": "00000000-0000-4000-8000-e97c1e2bb1bf",
+      "name": "Route by Action"
+    },
+    {
+      "parameters": {
+        "text": "={{ ($('Read Prompts').all().find(r => typeof r.json.prompt_id === 'string' && r.json.prompt_id.startsWith('section_a_') && (r.json.active === true || r.json.active === 'TRUE' || r.json.active === 'true' || r.json.active === 1))?.json?.text) || 'FALLBACK: Section A v3 prompt (or any active section_a_*) missing from Prompts tab. Return priority=Ignore, bucket=Other, action_needed=empty, who_moves_next=N/A, draft_needed=No, follow_up_date=blank, summary=FALLBACK_ACTIVE_prompt_not_loaded.' }}\n\n{{ $json.body_empty_flag !== 'NONE' && $json.body_empty_flag ? 'BODY RESILIENCE NOTICE: Body content is flagged as ' + $json.body_empty_flag + '. Classify PRIMARILY based on Subject and Sender. Default to priority=Low unless Subject contains explicit High-priority signals (security alert, account locked, urgent, deadline within 7 days, payment failed, fraud, etc). Do NOT hallucinate body content.\\n\\n' : '' }}{{ $json._matched_action === 'ESCALATE_TO_LLM' && $json._matched_rule ? 'RULE HINT (override only if email content contradicts): sender_pattern=' + ($json._matched_rule.sender_pattern || '') + ', subject_pattern=' + ($json._matched_rule.subject_pattern || '') + ', rationale=' + ($json._matched_rule.rationale || '') + '\\n\\n' : '' }}EMAIL TO CLASSIFY:\n\nFrom: {{ $json.From }}\nSubject: {{ $json.Subject }}\nSnippet: {{ $json.BodyExcerpt || '' }}",
+        "attributes": {
+          "attributes": [
+            {
+              "name": "priority",
+              "description": "STRICT ENUM. Return EXACTLY one of these four values, character-for-character: \"High\", \"Medium\", \"Low\", \"Ignore\". No synonyms, no variations, no additions, no case changes, no extra whitespace. Any other value is a violation.",
+              "required": true
+            },
+            {
+              "name": "bucket",
+              "description": "STRICT ENUM. Return EXACTLY one of these 19 values: Schedule/Reschedule, Admin/Account, Call/Contact, Banking-Notification, Banking-Statement, Banking-Alert, Financial-Signal, Security-Alert, Legal-Regulatory, Service-Update, Personal, Travel, Work, Bills, Delivery, Inquiry, Newsletter, Promotion, Other. No synonyms, no variations, no case changes, no extra whitespace. Any other value is a violation.",
+              "required": true
+            },
+            {
+              "name": "action_needed",
+              "description": "Concrete action required, empty string if none"
+            },
+            {
+              "name": "who_moves_next",
+              "description": "STRICT ENUM. Return EXACTLY one of these three values, character-for-character: \"Me\", \"Other Side\", \"N/A\". No synonyms (\"Self\", \"User\", \"Recipient\", \"Sender\", \"None\"), no variations (\"me\", \"other side\", \"n/a\"), no additions. Use \"N/A\" if no party needs to act. Any other value is a violation.",
+              "required": true
+            },
+            {
+              "name": "draft_needed",
+              "description": "STRICT ENUM. Return EXACTLY one of these two values, character-for-character: \"Yes\", \"No\". No synonyms (\"True\", \"False\", \"true\", \"false\"), no case changes (\"yes\", \"no\", \"YES\", \"NO\"). Any other value is a violation.",
+              "required": true
+            },
+            {
+              "name": "follow_up_date",
+              "description": "Date in YYYY-MM-DD format if applicable, empty string otherwise"
+            },
+            {
+              "name": "summary",
+              "description": "1-2 sentence summary of email content"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.1,
+      "position": [
+        -12688,
+        1104
+      ],
+      "id": "00000000-0000-4000-8000-1657f88c4f23",
+      "name": "Information Extractor"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Phase C v1.4: Stage 1 + Stage 2 Derivation\n// Merge с upstream Apply Item F Layer 1 data (preserve email fields lost by IE)\n\nconst items = $input.all();\nconst upstreamItems = $('Apply Item F Layer 1').all();\nconst output = [];\n\nfunction deriveQueueDecision(who, action, priority, bucket) {\n  who = String(who || '').toLowerCase().trim();\n  priority = String(priority || '').toLowerCase().trim();\n  bucket = String(bucket || '').toLowerCase().trim();\n  if (priority === 'ignore') return 'Ignore';\n  if (bucket === 'newsletter' || bucket === 'promotion') return 'Ignore';\n  if (who === 'me') return 'Active';\n  if (who === 'other side') return 'Waiting';\n  if (who === 'n/a' || who === '') return 'Ignore';\n  return 'Ignore';\n}\n\nfunction deriveCreateTask(queueDecision, priority, draftNeeded, followUpDate) {\n  priority = String(priority || '').toLowerCase().trim();\n  draftNeeded = String(draftNeeded || '').toLowerCase().trim();\n  followUpDate = String(followUpDate || '').trim();\n  // GUARD: Ignore-queue rows are non-actionable by definition – never task them\n  if (queueDecision === 'Ignore') return 'No';\n  if (queueDecision === 'Active' && (priority === 'high' || priority === 'medium')) return 'Yes';\n  if (followUpDate && followUpDate !== 'blank' && followUpDate !== 'n/a') return 'Yes';\n  if (draftNeeded === 'yes') return 'Yes';\n  return 'No';\n}\n\n// === 12.05 Task-Noise Fix (Layers 1-3, deterministic; NO classification-prompt change) ===\n// Applied AFTER deriveCreateTask. Suppresses task on machine senders / info buckets,\n// with an Inquiry content-gate (A/B keywords) that OVERRIDES sender-suppress.\n// PORTFOLIO COPY: production matches a personal topic list here. This public copy uses a synthetic\n// business-priority rule with the same structure, ordering and reason-code shape.\nconst MACHINE_FROM = /(no-?reply|do-?not-?reply|noreply|no_reply|no\\.reply|notifications?@|alerts?@|edelivery@|voice-noreply|donotreply|mailer-daemon)/i;\nconst SUPPRESS_BUCKETS = ['service-update','security-alert','banking-statement','financial-signal','banking-alert'];\nconst BANKING_LANE = ['banking-statement','financial-signal','banking-alert']; // de-task now, retain for a periodic digest\nconst TOPIC_A = /\\b(purchase order|contract renewal|signed agreement|quote request|request for proposal|RFP)\\b/i;\nconst TOPIC_B = /(service outage|incident report|escalation|SLA breach)/i;\nconst TOPIC_B_URGENT = /(urgent|asap|immediately|by end of day|\\bEOD\\b|time[- ]sensitive)/i;\n// ---- financial_signal_override (12.05 spec 2026-08-06, built 2026-08-15) --------------------\n// A charged-off account, a bill, an overdue notice: reported by machines AS A MATTER OF COURSE.\n// machine_sender and bucket_suppress test WHO SENT IT; this tests WHETHER THE MESSAGE MATTERS.\n// Live evidence: four genuine financial signals over two weeks were classified\n// High + Active and then suppressed to CreateTask=No — one of them an adverse-credit notice.\n// Operator learned of it only because a hit counter happened to be under review.\nconst FIN_OVERRIDE_BUCKETS = ['financial-signal','bills','banking-alert','banking-statement'];\nconst FIN_AMOUNT   = /\\$\\s?\\d[\\d,]*(?:\\.\\d{2})?/;\nconst FIN_DUEWORD  = /\\b(due|payable|past due|autopay|renew(?:s|al|ing)?|payment date|minimum payment)\\b/i;\nconst FIN_DATEISH  = /\\b(\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?|\\d{4}-\\d{2}-\\d{2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s+\\d{1,2}|in\\s+\\d+\\s+days?)\\b/i;\n// The third clause is load-bearing: the charge-off carries NO amount and NO due date, so an\n// amount-or-date-only test would miss the exact case that surfaced this.\n// v3.12 (12.05 approved 2026-08-18, tested 6/6 gaps closed, 26/26 existing passes held):\n// widened after Q1 showed the six survivors shared one property — a financial event with NO\n// NUMBER IN THE SUBJECT LINE. The original set assumed the figure travels in the subject or\n// ActionNeeded; \"money moved, figure is in the body\" was an unmodelled class.\nconst FIN_ADVERSE  = /\\b(charge[d]?[\\s-]?off|delinquen\\w*|derogatory|collections?|new account (?:opened|was opened)|hard inquiry|bureau[\\s-]reported|credit (?:usage|utilization) alert|near(?:ing)? (?:its |your )?credit limit|over(?: the)? limit)\\b/i;\n// Money that MOVED, with the figure elsewhere: payment-app receipts, dividends, deposits.\nconst FIN_MONEYMOVE = /\\b(sent you|you received|received money|incoming|deposited|payment received|dividend|reinvest\\w*)\\b/i;\n\nfunction financialAnchor(text) {\n  if (FIN_ADVERSE.test(text))    return 'adverse_credit_event';\n  if (FIN_MONEYMOVE.test(text))  return 'money_movement';\n  if (FIN_AMOUNT.test(text))     return 'amount';\n  if (FIN_DUEWORD.test(text) && FIN_DATEISH.test(text)) return 'due_date';\n  return null;\n}\n// STANDING RULE, 12.05 2026-08-18 — record it with the gate, not in a block that scrolls away:\n// THE BUCKET LIST DOES THE CONTAINMENT; THE ANCHOR LIST ONLY DECIDES WHICH FINANCIAL-BUCKET ROWS\n// ARE RELEASED. A promotional email carries an amount and this detector sees it — it stays suppressed\n// because Promotion is not in FIN_OVERRIDE_BUCKETS. So widening ANCHORS is bounded by\n// construction; widening BUCKETS is not. Anchors cheap, buckets expensive.\n\n  const TOPIC_SUPPRESS_GUARD = /(unsubscribe|mass mailing|webinar invitation|marketing)/i;\n// Voicemail-callback carve-out (12.05 Option A, Operator-ruled): voice-relay voicemail classified Call/Contact\n// overrides machine_sender suppression. Number NOT required — unknown/private/no-number callers must still task.\nconst VOICE_RELAY = /voice-noreply@google\\.com/i;\nconst VOICEMAIL_SIGNAL = /(voicemail|voice mail|new voicemail|voicemail transcription|left you a (voice )?message)/i;\n\n// Returns { task: 'Yes'|'No', reason, banking_lane: bool }\nfunction applyTaskGate(createTask, bucket, fromAddr, subject, body, priority, queueDecision) {\n  if (createTask !== 'Yes') return { task: createTask, reason: 'base:' + createTask, banking_lane: false };\n  const b = String(bucket || '').toLowerCase().trim();\n  const from = String(fromAddr || '');\n  const text = String(subject || '') + ' \\n ' + String(body || '');\n\n  // Layer 3 FIRST for Inquiry: content gate OVERRIDES sender-suppress (12.05 ordering LOCKED)\n  if (b === 'inquiry') {\n    const aMatch = TOPIC_A.test(text);\n    const bMatch = TOPIC_B.test(text);\n    if (aMatch) return { task: 'Yes', reason: 'topic:A_commercial', banking_lane: false };\n    if (bMatch) {\n      const urgent = TOPIC_B_URGENT.test(text);\n      return { task: 'Yes', reason: urgent ? 'topic:B_service_urgent' : 'topic:B_service', banking_lane: false };\n    }\n    return { task: 'No', reason: TOPIC_SUPPRESS_GUARD.test(text) ? 'topic:suppress_guard' : 'topic:no_AB_match', banking_lane: false };\n  }\n\n  // financial_signal_override: runs BEFORE Layer 2 and Layer 1 because it overrides BOTH.\n  // Bills is absent from SUPPRESS_BUCKETS but still reachable by Layer 1, so it needs this too.\n  if (String(priority || '').toLowerCase() === 'high' &&\n      String(queueDecision || '').toLowerCase() === 'active' &&\n      FIN_OVERRIDE_BUCKETS.includes(b)) {\n    const finAnchor = financialAnchor(text);\n    if (finAnchor) {\n      return { task: 'Yes', reason: 'financial_signal_override:' + finAnchor,\n               banking_lane: BANKING_LANE.includes(b) };\n    }\n  }\n\n  // Layer 2: informational machine buckets -> suppress (Bills + Delivery excluded by omission)\n  if (SUPPRESS_BUCKETS.includes(b)) {\n    return { task: 'No', reason: 'bucket_suppress:' + b, banking_lane: BANKING_LANE.includes(b) };\n  }\n\n  // Voicemail-callback carve-out: overrides Layer-1 machine_sender for voice-relay voicemails the LLM\n  // classified as Call/Contact. Reason is a Yes-token (NOT suppress-class) -> Yes/pass branch, not audited.\n  if (VOICE_RELAY.test(from) && VOICEMAIL_SIGNAL.test(text) && b === 'call/contact') {\n    return { task: 'Yes', reason: 'voicemail_callback_override', banking_lane: false };\n  }\n\n  // Layer 1: machine-sender regex -> suppress task (email still lands in bucket)\n  if (MACHINE_FROM.test(from)) {\n    return { task: 'No', reason: 'machine_sender', banking_lane: false };\n  }\n\n  // Real-human / Bills / Delivery / Personal / Work / Schedule -> keep task-eligible\n  return { task: 'Yes', reason: 'pass:human_or_actionable', banking_lane: false };\n}\n\nfor (let i = 0; i < items.length; i++) {\n  const item = items[i];\n  if (!item || !item.json) continue;\n  const ieData = item.json;\n  \n  let emailData = null;\n  if (ieData.MessageId) {\n    emailData = upstreamItems.find(u => u.json && u.json.MessageId === ieData.MessageId)?.json;\n  }\n  if (!emailData) {\n    // CONTAMINATION FIX (v2.5.4): replaced naive positional index fallback.\n    // After Route by Action switch, items is a filtered subset, so loop index did\n    // NOT align with the full upstream set -> wrong email From/Subject got merged\n    // with another email IE-extracted action (Google Store <-> Google Voice case).\n    // itemMatching resolves the correct upstream item via n8n pairedItem chain.\n    try {\n      const matched = $('Apply Item F Layer 1').itemMatching(i);\n      if (matched && matched.json) emailData = matched.json;\n    } catch (e) { /* pairedItem unavailable -> fail toward empty, never toward wrong email */ }\n  }\n  if (!emailData) emailData = {};\n  \n  const merged = {...emailData, ...ieData};\n  \n  let priority, bucket, action_needed, who_moves_next, draft_needed, follow_up_date, summary;\n  \n  if (emailData._matched_action === 'CREATE_TASK_DIRECT' && emailData._matched_rule) {\n    const rule = emailData._matched_rule;\n    priority = rule.task_priority || 'Low';\n    bucket = rule.task_bucket || 'Other';\n    action_needed = rule.task_action_needed || '';\n    who_moves_next = rule.task_who_moves_next || 'Me';\n    draft_needed = 'No';\n    follow_up_date = '';\n    summary = 'Direct task creation per Sender Rules match';\n  } else {\n    priority = ieData.priority || ieData.output?.priority || '';\n    bucket = ieData.bucket || ieData.output?.bucket || '';\n    action_needed = ieData.action_needed || ieData.output?.action_needed || '';\n    who_moves_next = ieData.who_moves_next || ieData.output?.who_moves_next || '';\n    draft_needed = ieData.draft_needed || ieData.output?.draft_needed || '';\n    follow_up_date = ieData.follow_up_date || ieData.output?.follow_up_date || '';\n    summary = ieData.summary || ieData.output?.summary || '';\n  }\n  \n  const queueDecision = deriveQueueDecision(who_moves_next, action_needed, priority, bucket);\n  let createTask = deriveCreateTask(queueDecision, priority, draft_needed, follow_up_date);\n  // 12.05 task-noise gate (skip Sender-Rules direct-task rows — those are explicit)\n  let _gate = { task: createTask, reason: 'direct_rule', banking_lane: false };\n  if (emailData._matched_action !== 'CREATE_TASK_DIRECT') {\n    const _from = merged.From || merged.from || emailData.From || '';\n    const _subj = merged.Subject || summary || '';\n    const _body = merged.BodyExcerpt || merged.Body || merged.body || '';\n    _gate = applyTaskGate(createTask, bucket, _from, _subj, _body, priority, queueDecision);\n    createTask = _gate.task;\n  }\n  \n  output.push({\n    json: {\n      ...merged,\n      _classified_priority: priority,\n      _classified_bucket: bucket,\n      _classified_action_needed: action_needed,\n      _classified_who_moves_next: who_moves_next,\n      _classified_draft_needed: draft_needed,\n      _classified_follow_up_date: follow_up_date,\n      _classified_summary: summary,\n      _queue_decision: queueDecision,\n      _create_task: createTask,\n      _task_gate_reason: _gate.reason,\n      _banking_lane: _gate.banking_lane ? 'Yes' : ''\n    }\n  });\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -12416,
+        1312
+      ],
+      "id": "00000000-0000-4000-8000-23872103cbf0",
+      "name": "Compute Derivation (Stage 1 + Stage 2)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Phase C v2.0 - Issue 1 fix per 12.16 authorization Thursday May 21\n// Mirrors v12.9 working pattern: audit prompt в \"system\" field, user message = email + classification context only\n// Pre-build canonical reference discipline applied\n\nconst items = $input.all();\nconst output = [];\n\n// Load active audit prompt\nconst promptItems = $('Read Prompts').all();\nlet SYSTEM_PROMPT = 'Default fallback prompt - check Prompts tab in P12 Audit Log';\nlet promptDiagnostic = '';\n\nfor (const p of promptItems) {\n  if (p.json && p.json.prompt_id === 'audit_prompt' && \n      (p.json.active === true || String(p.json.active).toUpperCase() === 'TRUE' || p.json.active === 1 || p.json.active === '1')) {\n    SYSTEM_PROMPT = p.json.text;\n    promptDiagnostic = 'AUDIT_PROMPT_LOADED: version=' + (p.json.version || 'unknown');\n    break;\n  }\n}\n\nif (!SYSTEM_PROMPT || SYSTEM_PROMPT.startsWith('Default fallback')) {\n  const promptIdsFound = promptItems.map(p => p.json?.prompt_id + '(active=' + p.json?.active + ')').filter(Boolean).join(', ');\n  promptDiagnostic = 'AUDIT_PROMPT_MISSING: Available: [' + promptIdsFound + ']';\n}\n\nfor (const item of items) {\n  if (!item || !item.json) continue;\n  const data = item.json;\n  \n  // User message: ONLY email + classification context (no prompt embedding)\n  // Structure mirrors v12.9 production pattern\n  const userMessage = 'EMAIL TO AUDIT:\\n\\n' +\n    'From: ' + (data.From || '') + '\\n' +\n    'Subject: ' + (data.Subject || '') + '\\n' +\n    'Summary: ' + (data._classified_summary || '') + '\\n' +\n    'Body Snippet (first 200 chars): ' + (data.BodyExcerpt || '').substring(0, 200) + '\\n' +\n    'Body Resilience Flag: ' + (data.body_empty_flag || 'NONE') + ' (NONE=normal body / EMPTY / VERY_SHORT / ATTACHMENT_ONLY)\\n\\n' +\n    'REPLY DETECTION:\\n' +\n    '- Is Reply To My Email: ' + (data.is_reply_to_my_email === true || String(data.is_reply_to_my_email).toUpperCase() === 'TRUE' ? 'TRUE' : 'FALSE') + '\\n\\n' +\n    'ORIGINAL CLASSIFICATION (Section A v2):\\n' +\n    '- Priority: ' + (data._classified_priority || '') + '\\n' +\n    '- Bucket: ' + (data._classified_bucket || '') + '\\n' +\n    '- ActionNeeded: ' + (data._classified_action_needed || '') + '\\n' +\n    '- WhoMovesNext: ' + (data._classified_who_moves_next || '') + '\\n' +\n    '- DraftNeeded: ' + (data._classified_draft_needed || '') + '\\n' +\n    '- QueueDecision: ' + (data._queue_decision || '') + '\\n' +\n    '- CreateTask: ' + (data._create_task || '') + '\\n' +\n    '- TaskGateReason: ' + (data._task_gate_reason || 'empty') + '  (suppress-class => No is presumptively correct per gate-awareness rule)' + '\\n' +\n    '- RuleId: ' + (data._rule_id || '') + '\\n' +\n    '- ClassifiedVia: ' + (data._matched_action === 'CREATE_TASK_DIRECT' ? 'Sender Rule (Item F)' : 'Section A v2 LLM') + '\\n';\n  \n  // Build complete request body с system field separation\n  const requestBody = JSON.stringify({\n    model: 'claude-sonnet-4-6',\n    max_tokens: 500,\n    system: SYSTEM_PROMPT,\n    messages: [\n      { role: 'user', content: userMessage }\n    ]\n  });\n  \n  output.push({\n    json: {\n      ...data,\n      requestBody: requestBody,\n      _audit_user_message: userMessage,\n      _audit_system_prompt_loaded: SYSTEM_PROMPT.substring(0, 80) + '...',\n      _audit_prompt_diagnostic: promptDiagnostic\n    }\n  });\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -11968,
+        944
+      ],
+      "id": "00000000-0000-4000-8000-5cb2bf0d63e7",
+      "name": "Build Audit Body"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.requestBody }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 5000
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -11728,
+        944
+      ],
+      "id": "00000000-0000-4000-8000-528918f68ed8",
+      "name": "Claude Audit",
+      "credentials": {
+        "anthropicApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Anthropic API (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Phase C v2.1 - field name fix per actual Audit Prompt v3.0 schema\n// v3.0 returns: audit_verdict, audit_reasoning, audit_confidence, failure_mode, suggested_*\n// Previous bug: code expected verdict/reasoning/confidence (without audit_ prefix)\n\nconst items = $input.all();\nconst buildItems = $('Build Audit Body').all();\nconst output = [];\n\nfor (let i = 0; i < items.length; i++) {\n  const item = items[i];\n  if (!item || !item.json) continue;\n  const apiResponse = item.json;\n  \n  // Restore upstream email data via $itemIndex pairing (IE node loses original fields)\n  const emailData = (buildItems[i] && buildItems[i].json) ? buildItems[i].json : {};\n  \n  let verdict = 'parse_error';\n  let reasoning = '';\n  let confidence = 0;\n  let failure_mode = '';\n  let suggested_priority = '';\n  let suggested_bucket = '';\n  let suggested_action_needed = '';\n  let suggested_who_moves_next = '';\n  let rawResponse = '';\n  \n  try {\n    if (apiResponse.error) {\n      verdict = 'parse_error';\n      reasoning = 'API error: ' + (apiResponse.error.message || JSON.stringify(apiResponse.error).substring(0, 200));\n    } else {\n      const content = apiResponse.content;\n      if (Array.isArray(content) && content.length > 0 && content[0].text) {\n        rawResponse = content[0].text.trim();\n        \n        // Strip markdown JSON fences\n        let cleaned = rawResponse\n          .replace(/^```json\\s*/i, '')\n          .replace(/^```\\s*/i, '')\n          .replace(/```\\s*$/, '')\n          .trim();\n        \n        // Find JSON object boundaries\n        const firstBrace = cleaned.indexOf('{');\n        const lastBrace = cleaned.lastIndexOf('}');\n        if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {\n          cleaned = cleaned.substring(firstBrace, lastBrace + 1);\n        }\n        \n        const parsed = JSON.parse(cleaned);\n        \n        // Audit Prompt v3.0 field names (with audit_ prefix)\n        verdict = parsed.audit_verdict || parsed.verdict || 'parse_error';\n        reasoning = parsed.audit_reasoning || parsed.reasoning || '';\n        confidence = parseFloat(parsed.audit_confidence || parsed.confidence) || 0;\n        failure_mode = parsed.failure_mode || '';\n        suggested_priority = parsed.suggested_priority || '';\n        suggested_bucket = parsed.suggested_bucket || '';\n        suggested_action_needed = parsed.suggested_action_needed || '';\n        suggested_who_moves_next = parsed.suggested_who_moves_next || '';\n      } else {\n        reasoning = 'No content in API response: ' + JSON.stringify(apiResponse).substring(0, 200);\n      }\n    }\n  } catch (e) {\n    verdict = 'parse_error';\n    reasoning = 'JSON parse failed: ' + (e.message || 'unknown');\n    if (rawResponse) reasoning += ' | Raw: ' + rawResponse.substring(0, 200);\n  }\n  \n  output.push({\n    json: {\n      ...emailData,\n      _audit_verdict: verdict,\n      _audit_reasoning: reasoning,\n      _audit_confidence: confidence,\n      _audit_failure_mode: failure_mode,\n      _audit_suggested_priority: suggested_priority,\n      _audit_suggested_bucket: suggested_bucket,\n      _audit_suggested_action_needed: suggested_action_needed,\n      _audit_suggested_who_moves_next: suggested_who_moves_next,\n      _audit_raw_response: rawResponse.substring(0, 500),\n// RULE-STRETCH v2, corrected 2026-08-18 after 12.05 found a false-positive shape my\n      // controls did not reach. My v1 predicate was: suppress-class + failure_mode \"other\" +\n      // machine sender. But 3a's PREMISE is \"machine_sender suppression on a real human\" — so a\n      // CORRECT 3a invocation necessarily has a sender matching the machine regex, and v1 flagged\n      // every one of them. My third control used a sender that does NOT match the regex, so it\n      // exercised bucket suppression rather than sender suppression and never reached the case.\n      //\n      // Root cause is in the prompt, not here: 3a and 3c both map to failure_mode \"other\", so no\n      // predicate over the schema could separate them. 12.05 is splitting them into\n      // real_human_caught_by_machine_regex and human_misbucketed.\n      //\n      // TRANSITION-SAFE ON PURPOSE. Shipping code and prompt separately would leave a window\n      // where the diagnostic is silently dead in either order. Both eras are accepted, and the\n      // ambiguous old-prompt case is marked as such rather than dropped or promoted.\n      _audit_rule_stretch: (function(){\n        var gr = String(emailData._task_gate_reason || '');\n        if (!/^(machine_sender|bucket_suppress|topic:)/i.test(gr)) return '';\n        var mode = String(failure_mode || '').trim().toLowerCase();\n        var frm  = String(emailData.From || emailData.from || '');\n        var machine = /(no-?reply|do-?not-?reply|noreply|no_reply|no\\\\.reply|notifications?@|alerts?@|edelivery@|voice-noreply|donotreply|mailer-daemon)/i.test(frm);\n        if (!machine) return '';\n        // 3a working as designed: a machine-matching sender is its PREMISE, never a contradiction.\n        if (mode === 'real_human_caught_by_machine_regex') return '';\n        // 3c on an automated sender: the cited basis says miscategorised HUMAN content while the\n        // sender is plainly automated. Genuine contradiction.\n        if (mode === 'human_misbucketed') return 'RULE_STRETCH:3c_asserts_human_but_sender_is_machine';\n        // Pre-split prompt: 3a and 3c are indistinguishable. Record it, kept separate so it\n        // cannot pollute the precise signal, and not dropped so nothing goes quiet mid-cutover.\n        if (mode === 'other') return 'RULE_STRETCH_AMBIGUOUS:pre_split_prompt_3a_or_3c';\n        return '';\n      })()\n    }\n  });\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -11904,
+        1200
+      ],
+      "id": "00000000-0000-4000-8000-19662698fca1",
+      "name": "Process Audit Result"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Phase C SKIP path: Update Ingest Log Status=Skipped only\n// No Classification Log row created (Option B)\n// L3 workflows filter Status=Classified only, so Skipped rows excluded automatically\n\nconst items = $input.all();\nconst output = [];\n\nfor (const item of items) {\n  if (!item || !item.json) continue;\n  const data = item.json;\n  \n  output.push({\n    json: {\n      MessageId: data.MessageId,\n      _new_ingest_status: 'Skipped',\n      _rule_id: data._rule_id || '',\n      _matched_action: 'SKIP'\n    }\n  });\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -11952,
+        752
+      ],
+      "id": "00000000-0000-4000-8000-059fb2c664b3",
+      "name": "Handle SKIP (Ingest Status Only)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Phase C v2.3: Build Classification Log row payload (M1 enrichment)\n// Map к Classification Log schema (26 columns - added From, Subject, ThreadId, Summary, DraftNeeded, FollowUpDate)\n// Per Blueprint v1.4 §12 single-sheet SOT read default - L3 writers read Classification Log only\n\nconst items = $input.all();\nconst output = [];\n\nconst nowFormatted = new Date().toLocaleString('en-US', {\n  timeZone: 'America/Los_Angeles',\n  year: '2-digit', month: '2-digit', day: '2-digit',\n  hour: '2-digit', minute: '2-digit', hour12: false\n}).replace(/[\\/,]/g, '-').replace(' ', ' ').trim();\n\nfunction toStr(v) {\n  if (v === null || v === undefined) return '';\n  if (typeof v === 'string') return v;\n  return String(v);\n}\n\n// Compute rule_set_hash от current Sender Rules\nconst crypto = require('crypto');\nconst rulesItems = $('Read Sender Rules').all();\nconst activeRules = rulesItems.filter(r => r.json && (r.json.Active === true || String(r.json.Active).toUpperCase() === 'TRUE'));\nconst ruleSetSignature = activeRules.map(r => \n  (r.json.sender_pattern || '') + '|' + (r.json.subject_pattern || '') + '|' + (r.json.action || '')\n).join('\\n');\nconst ruleSetHash = crypto.createHash('sha256').update(ruleSetSignature, 'utf8').digest('hex').substring(0, 16);\n\nfor (const item of items) {\n  if (!item || !item.json) continue;\n  const data = item.json;\n  \n  const overrideFlag = data._matched_action === 'ESCALATE_TO_LLM' && data._matched_rule ? true : false;\n  const overrideReason = overrideFlag ? 'LLM evaluated rule hint context' : '';\n  \n  output.push({\n    json: {\n      MessageId: toStr(data.MessageId),\n      ThreadId: toStr(data.ThreadId),\n      From: toStr(data.From),\n      Subject: toStr(data.Subject),\n      ClassificationTimestamp: nowFormatted,\n      // Dynamic PromptVersion capture - matches Information Extractor lookup logic\n      PromptVersion: (() => {\n        try {\n          const activePrompt = $('Read Prompts').all().find(r => \n            typeof r.json.prompt_id === 'string' && \n            r.json.prompt_id.startsWith('section_a_') && \n            (r.json.active === true || r.json.active === 'TRUE' || r.json.active === 'true' || r.json.active === 1)\n          );\n          return activePrompt?.json?.prompt_id || 'FALLBACK';\n        } catch (e) {\n          return 'FALLBACK';\n        }\n      })(),\n      RuleSetHash: ruleSetHash,\n      Priority: toStr(data._classified_priority),\n      Bucket: toStr(data._classified_bucket),\n      ActionNeeded: toStr(data._classified_action_needed),\n      WhoMovesNext: toStr(data._classified_who_moves_next),\n      Summary: toStr(data._classified_summary),\n      DraftNeeded: toStr(data._classified_draft_needed),\n      FollowUpDate: toStr(data._classified_follow_up_date),\n      QueueDecision: toStr(data._queue_decision),\n      CreateTask: toStr(data._create_task),\n      OverrideFlag: overrideFlag,\n      OverrideReason: overrideReason,\n      RuleId: toStr(data._rule_id),\n      AuditVerdict: toStr(data._audit_verdict || ''),\n      AuditReasoning: toStr(data._audit_reasoning || ''),\n      Confidence: toStr(data._audit_confidence || 0),\n      processed_by_push_notifier: false,\n      processed_by_manual_review_writer: false,\n      processed_by_my_active_queue_writer: false,\n      processed_by_waiting_writer: false\n    }\n  });\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -11872,
+        1616
+      ],
+      "id": "00000000-0000-4000-8000-7bbda675b242",
+      "name": "Build Classification Row"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "MessageId": "={{ $json.MessageId }}",
+            "ThreadId": "={{ $json.ThreadId }}",
+            "From": "={{ $json.From }}",
+            "Subject": "={{ $json.Subject }}",
+            "ClassificationTimestamp": "={{ $json.ClassificationTimestamp }}",
+            "PromptVersion": "={{ $json.PromptVersion }}",
+            "RuleSetHash": "={{ $json.RuleSetHash }}",
+            "Priority": "={{ $json.Priority }}",
+            "Bucket": "={{ $json.Bucket }}",
+            "ActionNeeded": "={{ $json.ActionNeeded }}",
+            "WhoMovesNext": "={{ $json.WhoMovesNext }}",
+            "Summary": "={{ $json.Summary }}",
+            "DraftNeeded": "={{ $json.DraftNeeded }}",
+            "FollowUpDate": "={{ $json.FollowUpDate }}",
+            "QueueDecision": "={{ $json.QueueDecision }}",
+            "CreateTask": "={{ $json.CreateTask }}",
+            "OverrideFlag": "={{ $json.OverrideFlag }}",
+            "OverrideReason": "={{ $json.OverrideReason }}",
+            "RuleId": "={{ $json.RuleId }}",
+            "AuditVerdict": "={{ $json.AuditVerdict }}",
+            "AuditReasoning": "={{ $json.AuditReasoning }}",
+            "Confidence": "={{ $json.Confidence }}",
+            "processed_by_push_notifier": "={{ $json.processed_by_push_notifier }}",
+            "processed_by_manual_review_writer": "={{ $json.processed_by_manual_review_writer }}",
+            "processed_by_my_active_queue_writer": "={{ $json.processed_by_my_active_queue_writer }}",
+            "processed_by_waiting_writer": "={{ $json.processed_by_waiting_writer }}",
+            "TaskGateReason": "={{ $json._task_gate_reason }}",
+            "AuditFailureMode": "={{ $json._audit_failure_mode }}",
+            "AuditRuleStretch": "={{ $json._audit_rule_stretch }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "MessageId",
+              "displayName": "MessageId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ClassificationTimestamp",
+              "displayName": "ClassificationTimestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "PromptVersion",
+              "displayName": "PromptVersion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "RuleSetHash",
+              "displayName": "RuleSetHash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Priority",
+              "displayName": "Priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Bucket",
+              "displayName": "Bucket",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ActionNeeded",
+              "displayName": "ActionNeeded",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "WhoMovesNext",
+              "displayName": "WhoMovesNext",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "QueueDecision",
+              "displayName": "QueueDecision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "CreateTask",
+              "displayName": "CreateTask",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "OverrideFlag",
+              "displayName": "OverrideFlag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "OverrideReason",
+              "displayName": "OverrideReason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "RuleId",
+              "displayName": "RuleId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "AuditVerdict",
+              "displayName": "AuditVerdict",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "AuditReasoning",
+              "displayName": "AuditReasoning",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Confidence",
+              "displayName": "Confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "processed_by_push_notifier",
+              "displayName": "processed_by_push_notifier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "processed_by_manual_review_writer",
+              "displayName": "processed_by_manual_review_writer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "processed_by_my_active_queue_writer",
+              "displayName": "processed_by_my_active_queue_writer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "processed_by_waiting_writer",
+              "displayName": "processed_by_waiting_writer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ThreadId",
+              "displayName": "ThreadId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "From",
+              "displayName": "From",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "DraftNeeded",
+              "displayName": "DraftNeeded",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "FollowUpDate",
+              "displayName": "FollowUpDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "TaskGateReason",
+              "displayName": "TaskGateReason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "AuditFailureMode",
+              "displayName": "AuditFailureMode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "AuditRuleStretch",
+              "displayName": "AuditRuleStretch",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -11696,
+        1328
+      ],
+      "id": "00000000-0000-4000-8000-d9c0ed64353d",
+      "name": "Append to Classification Log",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "MessageId": "={{ $json.MessageId }}",
+            "Status": "Classified"
+          },
+          "matchingColumns": [
+            "MessageId"
+          ],
+          "schema": [
+            {
+              "id": "MessageId",
+              "displayName": "MessageId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ThreadId",
+              "displayName": "ThreadId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "From",
+              "displayName": "From",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Headers",
+              "displayName": "Headers",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "BodyHash",
+              "displayName": "BodyHash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "BodyExcerpt",
+              "displayName": "BodyExcerpt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "IngestTimestamp",
+              "displayName": "IngestTimestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "RawPayloadRef",
+              "displayName": "RawPayloadRef",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "body_empty_flag",
+              "displayName": "body_empty_flag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "is_reply_to_my_email",
+              "displayName": "is_reply_to_my_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "safety_net_checked_at",
+              "displayName": "safety_net_checked_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -11552,
+        1616
+      ],
+      "id": "00000000-0000-4000-8000-ea5c789d4b2e",
+      "name": "Update Ingest Status=Classified",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "MessageId": "={{ $json.MessageId }}",
+            "Status": "Skipped"
+          },
+          "matchingColumns": [
+            "MessageId"
+          ],
+          "schema": [
+            {
+              "id": "MessageId",
+              "displayName": "MessageId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ThreadId",
+              "displayName": "ThreadId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "From",
+              "displayName": "From",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Headers",
+              "displayName": "Headers",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "BodyHash",
+              "displayName": "BodyHash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "BodyExcerpt",
+              "displayName": "BodyExcerpt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "IngestTimestamp",
+              "displayName": "IngestTimestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "RawPayloadRef",
+              "displayName": "RawPayloadRef",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "body_empty_flag",
+              "displayName": "body_empty_flag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "is_reply_to_my_email",
+              "displayName": "is_reply_to_my_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "safety_net_checked_at",
+              "displayName": "safety_net_checked_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -11712,
+        704
+      ],
+      "id": "00000000-0000-4000-8000-06653aee9354",
+      "name": "Update Ingest Status=Skipped",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $json.MessageId }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -11424,
+        1376
+      ],
+      "id": "00000000-0000-4000-8000-b7e701e3f53b",
+      "name": "Gmail Mark Read",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Gmail OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-mini",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        -12688,
+        1504
+      ],
+      "id": "00000000-0000-4000-8000-2bc82c35cabf",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "OpenAI API (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 20 8-22/2 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -14560,
+        1424
+      ],
+      "id": "00000000-0000-4000-8000-d5888f274393",
+      "name": "Schedule Trigger (30 min, starting 14th)"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "audit-gate-no-only",
+              "leftValue": "={{ String($json._create_task || '').trim() }}",
+              "rightValue": "No",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-39e9fa468cfb",
+      "name": "Needs Audit? (CreateTask=No)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -12224,
+        1216
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Update Ingest Status=Classified').item.json.MessageId }}",
+        "labelIds": [
+          "Label_<ID>"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -11248,
+        1376
+      ],
+      "id": "00000000-0000-4000-8000-63d10b7de9b4",
+      "name": "Gmail Add AI_Processed Label",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Gmail OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Safety-net PII redactor (12.15 G5 ruling): mask any run of 7+ contiguous digits\n// in BodyExcerpt to length-preserving \"x...last4\" BEFORE external LLM. Body-only (Subject NOT masked).\n// C2 fail-closed: on redaction error, withhold body content (never leak unredacted PII to LLM).\nconst items = $input.all();\nconst output = [];\nfunction maskDigits(s) {\n  return String(s || '').replace(/\\d{7,}/g, (m) => 'x'.repeat(m.length - 4) + m.slice(-4));\n}\nfor (const item of items) {\n  if (!item || !item.json) continue;\n  const data = item.json;\n  let redacted;\n  try {\n    redacted = maskDigits(data.BodyExcerpt);\n  } catch (e) {\n    redacted = '[REDACTOR_ERROR_CONTENT_WITHHELD]'; // C2 fail-closed\n  }\n  output.push({ json: { ...data, BodyExcerpt: redacted } });\n}\nreturn output;\n"
+      },
+      "id": "00000000-0000-4000-8000-d4c90d2b2473",
+      "name": "PII Redact (safety-net)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -13392,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Safety-net: build OpenAI gpt-5-mini binary recheck request for a SKIP'd email.\n// Verdict: PROMOTE (was wrongly skipped, send to full AI track) | STAY_SKIPPED (correctly skipped).\nconst items = $input.all();\nconst output = [];\nconst RECHECK_PROMPT = 'You are a triage safety-net. An incoming email was SKIPPED by a deterministic sender rule. Decide whether it was WRONGLY skipped and actually deserves the user attention. Answer PROMOTE if it is personal, actionable, time-sensitive, financial, security-related, legal, an appointment, or otherwise important. Answer STAY_SKIPPED if it is marketing, newsletter, promotional, social-network notification, or automated noise. Reply with ONLY a compact JSON object and nothing else: {\"verdict\":\"PROMOTE\"} or {\"verdict\":\"STAY_SKIPPED\"}.';\nfor (const item of items) {\n  if (!item || !item.json) continue;\n  const d = item.json;\n  const userMsg = 'EMAIL (skipped by sender rule):\\n' +\n    'From: ' + (d.From || '') + '\\n' +\n    'Subject: ' + (d.Subject || '') + '\\n' +\n    'Body (redacted, first 500 chars): ' + String(d.BodyExcerpt || '').substring(0, 500);\n  const requestBody = JSON.stringify({\n    model: 'gpt-5-mini',\n    messages: [\n      { role: 'system', content: RECHECK_PROMPT },\n      { role: 'user', content: userMsg }\n    ],\n    max_completion_tokens: 2000\n  });\n  output.push({ json: { ...d, requestBody } });\n}\nreturn output;\n"
+      },
+      "id": "00000000-0000-4000-8000-c1d9f8859738",
+      "name": "Build Recheck Body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -12944,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.requestBody }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "00000000-0000-4000-8000-b40ebf4a6c7b",
+      "name": "gpt-5-mini Recheck",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -12720,
+        736
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "OpenAI API (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Safety-net: parse gpt-5-mini verdict. httpRequest STRIPS input fields (Lesson #25),\n// so recover the email row from Build Recheck Body via itemMatching (positional fallback safe:\n// httpRequest batchSize 1 is 1:1 order-preserving).\nconst items = $input.all(); // OpenAI responses\nconst output = [];\nfor (let i = 0; i < items.length; i++) {\n  const resp = (items[i] && items[i].json) ? items[i].json : {};\n  let email = {};\n  try {\n    const matched = $('Build Recheck Body').itemMatching(i);\n    if (matched && matched.json) email = matched.json;\n  } catch (e) {\n    const all = $('Build Recheck Body').all();\n    if (all[i] && all[i].json) email = all[i].json;\n  }\n  let content = '';\n  try {\n    content = (resp.choices && resp.choices[0] && resp.choices[0].message) ? String(resp.choices[0].message.content || '') : '';\n  } catch (e) { content = ''; }\n  // fail-safe default: preserve original deterministic SKIP decision\n  let verdict = 'STAY_SKIPPED';\n  const m = content.match(/PROMOTE|STAY_SKIPPED/i);\n  if (m) verdict = m[0].toUpperCase();\n  const { requestBody, ...emailClean } = email; // drop the recheck request payload\n  output.push({ json: { ...emailClean, _safety_net_verdict: verdict, _safety_net_raw: content.substring(0, 120) } });\n}\nreturn output;\n"
+      },
+      "id": "00000000-0000-4000-8000-7614113267bb",
+      "name": "Parse Recheck Verdict",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -12448,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "sn-promote-cond",
+              "leftValue": "={{ $json._safety_net_verdict }}",
+              "rightValue": "PROMOTE",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-2f763845a783",
+      "name": "Promote?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -12208,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "MessageId"
+          ],
+          "schema": [
+            {
+              "id": "MessageId",
+              "displayName": "MessageId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ThreadId",
+              "displayName": "ThreadId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "From",
+              "displayName": "From",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Headers",
+              "displayName": "Headers",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "BodyHash",
+              "displayName": "BodyHash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "BodyExcerpt",
+              "displayName": "BodyExcerpt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "IngestTimestamp",
+              "displayName": "IngestTimestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "RawPayloadRef",
+              "displayName": "RawPayloadRef",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "body_empty_flag",
+              "displayName": "body_empty_flag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "is_reply_to_my_email",
+              "displayName": "is_reply_to_my_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "safety_net_checked_at",
+              "displayName": "safety_net_checked_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "value": {
+            "MessageId": "={{ $json.MessageId }}",
+            "safety_net_checked_at": "={{ $now.toISO() }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-5c4e5c1772a0",
+      "name": "Mark Safety-Net Checked",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -13184,
+        768
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// AD-018: G5 §9.1.2.1 length-preserving digit-mask for AuditReasoning before audit_log emission.\n// 7+ contiguous digit run -> xxxxxx + last4. Safe-form exclusions: amounts, dates, phone, OTP, order/tracking.\n// C2 fail-closed: on mask error, emit empty redacted form (never raw).\nconst items = $input.all();\nconst out = [];\n\nfunction g5Mask(text) {\n  if (!text || typeof text !== 'string') return '';\n  try {\n    // Match 7+ contiguous digits\n    return text.replace(/\\d{7,}/g, function(run) {\n      // Safe-form exclusions handled by context — here mask all 7+ runs length-preserving\n      const last4 = run.slice(-4);\n      return 'x'.repeat(run.length - 4) + last4;\n    });\n  } catch (e) {\n    return ''; // C2 fail-closed: never emit raw on error\n  }\n}\n\nfor (const item of items) {\n  const j = item.json || {};\n  const reasoning = j._audit_reasoning || '';\n  out.push({\n    json: {\n      ...j,\n      _audit_reasoning_redacted: g5Mask(reasoning),\n      _g5_mask_hit: (/\\d{7,}/.test(reasoning))\n    }\n  });\n}\nreturn out;"
+      },
+      "id": "00000000-0000-4000-8000-fe3dee5454b4",
+      "name": "G5 Mask AuditReasoning",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -11680,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ events: $json.events }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "00000000-0000-4000-8000-13d2b6e4cc54",
+      "name": "Emit Item H Verdict to Audit Log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -11456,
+        1040
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Phase C v2.3: Build Classification Log row payload (M1 enrichment)\n// Map к Classification Log schema (26 columns - added From, Subject, ThreadId, Summary, DraftNeeded, FollowUpDate)\n// Per Blueprint v1.4 §12 single-sheet SOT read default - L3 writers read Classification Log only\n\nconst items = $input.all();\nconst output = [];\n\nconst nowFormatted = new Date().toLocaleString('en-US', {\n  timeZone: 'America/Los_Angeles',\n  year: '2-digit', month: '2-digit', day: '2-digit',\n  hour: '2-digit', minute: '2-digit', hour12: false\n}).replace(/[\\/,]/g, '-').replace(' ', ' ').trim();\n\nfunction toStr(v) {\n  if (v === null || v === undefined) return '';\n  if (typeof v === 'string') return v;\n  return String(v);\n}\n\n// Compute rule_set_hash от current Sender Rules\nconst crypto = require('crypto');\nconst rulesItems = $('Read Sender Rules').all();\nconst activeRules = rulesItems.filter(r => r.json && (r.json.Active === true || String(r.json.Active).toUpperCase() === 'TRUE'));\nconst ruleSetSignature = activeRules.map(r => \n  (r.json.sender_pattern || '') + '|' + (r.json.subject_pattern || '') + '|' + (r.json.action || '')\n).join('\\n');\nconst ruleSetHash = crypto.createHash('sha256').update(ruleSetSignature, 'utf8').digest('hex').substring(0, 16);\n\nfor (const item of items) {\n  if (!item || !item.json) continue;\n  const data = item.json;\n  \n  const overrideFlag = data._matched_action === 'ESCALATE_TO_LLM' && data._matched_rule ? true : false;\n  const overrideReason = overrideFlag ? 'LLM evaluated rule hint context' : '';\n  \n  output.push({\n    json: {\n      MessageId: toStr(data.MessageId),\n      ThreadId: toStr(data.ThreadId),\n      From: toStr(data.From),\n      Subject: toStr(data.Subject),\n      ClassificationTimestamp: nowFormatted,\n      // Dynamic PromptVersion capture - matches Information Extractor lookup logic\n      PromptVersion: (() => {\n        try {\n          const activePrompt = $('Read Prompts').all().find(r => \n            typeof r.json.prompt_id === 'string' && \n            r.json.prompt_id.startsWith('section_a_') && \n            (r.json.active === true || r.json.active === 'TRUE' || r.json.active === 'true' || r.json.active === 1)\n          );\n          return activePrompt?.json?.prompt_id || 'FALLBACK';\n        } catch (e) {\n          return 'FALLBACK';\n        }\n      })(),\n      RuleSetHash: ruleSetHash,\n      Priority: toStr(data._classified_priority),\n      Bucket: toStr(data._classified_bucket),\n      ActionNeeded: toStr(data._classified_action_needed),\n      WhoMovesNext: toStr(data._classified_who_moves_next),\n      Summary: toStr(data._classified_summary),\n      DraftNeeded: toStr(data._classified_draft_needed),\n      FollowUpDate: toStr(data._classified_follow_up_date),\n      QueueDecision: toStr(data._queue_decision),\n      CreateTask: toStr(data._create_task),\n      OverrideFlag: overrideFlag,\n      OverrideReason: overrideReason,\n      RuleId: toStr(data._rule_id),\n      AuditVerdict: toStr(data._audit_verdict || ''),\n      AuditReasoning: toStr(data._audit_reasoning || ''),\n      Confidence: toStr(data._audit_confidence || 0),\n      processed_by_push_notifier: false,\n      processed_by_manual_review_writer: false,\n      processed_by_my_active_queue_writer: false,\n      processed_by_waiting_writer: false\n    }\n  });\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -11872,
+        1984
+      ],
+      "id": "00000000-0000-4000-8000-1f7caae65f65",
+      "name": "Build Classification Row (Pass)"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "MessageId": "={{ $json.MessageId }}",
+            "ThreadId": "={{ $json.ThreadId }}",
+            "From": "={{ $json.From }}",
+            "Subject": "={{ $json.Subject }}",
+            "ClassificationTimestamp": "={{ $json.ClassificationTimestamp }}",
+            "PromptVersion": "={{ $json.PromptVersion }}",
+            "RuleSetHash": "={{ $json.RuleSetHash }}",
+            "Priority": "={{ $json.Priority }}",
+            "Bucket": "={{ $json.Bucket }}",
+            "ActionNeeded": "={{ $json.ActionNeeded }}",
+            "WhoMovesNext": "={{ $json.WhoMovesNext }}",
+            "Summary": "={{ $json.Summary }}",
+            "DraftNeeded": "={{ $json.DraftNeeded }}",
+            "FollowUpDate": "={{ $json.FollowUpDate }}",
+            "QueueDecision": "={{ $json.QueueDecision }}",
+            "CreateTask": "={{ $json.CreateTask }}",
+            "OverrideFlag": "={{ $json.OverrideFlag }}",
+            "OverrideReason": "={{ $json.OverrideReason }}",
+            "RuleId": "={{ $json.RuleId }}",
+            "AuditVerdict": "={{ $json.AuditVerdict }}",
+            "AuditReasoning": "={{ $json.AuditReasoning }}",
+            "Confidence": "={{ $json.Confidence }}",
+            "processed_by_push_notifier": "={{ $json.processed_by_push_notifier }}",
+            "processed_by_manual_review_writer": "={{ $json.processed_by_manual_review_writer }}",
+            "processed_by_my_active_queue_writer": "={{ $json.processed_by_my_active_queue_writer }}",
+            "processed_by_waiting_writer": "={{ $json.processed_by_waiting_writer }}",
+            "TaskGateReason": "={{ $json._task_gate_reason }}",
+            "AuditFailureMode": "={{ $json._audit_failure_mode }}",
+            "AuditRuleStretch": "={{ $json._audit_rule_stretch }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "MessageId",
+              "displayName": "MessageId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ClassificationTimestamp",
+              "displayName": "ClassificationTimestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "PromptVersion",
+              "displayName": "PromptVersion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "RuleSetHash",
+              "displayName": "RuleSetHash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Priority",
+              "displayName": "Priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Bucket",
+              "displayName": "Bucket",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ActionNeeded",
+              "displayName": "ActionNeeded",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "WhoMovesNext",
+              "displayName": "WhoMovesNext",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "QueueDecision",
+              "displayName": "QueueDecision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "CreateTask",
+              "displayName": "CreateTask",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "OverrideFlag",
+              "displayName": "OverrideFlag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "OverrideReason",
+              "displayName": "OverrideReason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "RuleId",
+              "displayName": "RuleId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "AuditVerdict",
+              "displayName": "AuditVerdict",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "AuditReasoning",
+              "displayName": "AuditReasoning",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Confidence",
+              "displayName": "Confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "processed_by_push_notifier",
+              "displayName": "processed_by_push_notifier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "processed_by_manual_review_writer",
+              "displayName": "processed_by_manual_review_writer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "processed_by_my_active_queue_writer",
+              "displayName": "processed_by_my_active_queue_writer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "processed_by_waiting_writer",
+              "displayName": "processed_by_waiting_writer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ThreadId",
+              "displayName": "ThreadId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "From",
+              "displayName": "From",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "DraftNeeded",
+              "displayName": "DraftNeeded",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "FollowUpDate",
+              "displayName": "FollowUpDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "TaskGateReason",
+              "displayName": "TaskGateReason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "AuditFailureMode",
+              "displayName": "AuditFailureMode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "AuditRuleStretch",
+              "displayName": "AuditRuleStretch",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -11696,
+        1696
+      ],
+      "id": "00000000-0000-4000-8000-e1c02ee06034",
+      "name": "Append to Classification Log (Pass)",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "MessageId": "={{ $json.MessageId }}",
+            "Status": "Classified"
+          },
+          "matchingColumns": [
+            "MessageId"
+          ],
+          "schema": [
+            {
+              "id": "MessageId",
+              "displayName": "MessageId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ThreadId",
+              "displayName": "ThreadId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "From",
+              "displayName": "From",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Headers",
+              "displayName": "Headers",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "BodyHash",
+              "displayName": "BodyHash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "BodyExcerpt",
+              "displayName": "BodyExcerpt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "IngestTimestamp",
+              "displayName": "IngestTimestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "RawPayloadRef",
+              "displayName": "RawPayloadRef",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "body_empty_flag",
+              "displayName": "body_empty_flag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "is_reply_to_my_email",
+              "displayName": "is_reply_to_my_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "safety_net_checked_at",
+              "displayName": "safety_net_checked_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -11552,
+        1984
+      ],
+      "id": "00000000-0000-4000-8000-e445e7584d32",
+      "name": "Update Ingest Status=Classified (Pass)",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $json.MessageId }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -11424,
+        1744
+      ],
+      "id": "00000000-0000-4000-8000-9ca22ffef4a5",
+      "name": "Gmail Mark Read (Pass)",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Gmail OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Update Ingest Status=Classified (Pass)').item.json.MessageId }}",
+        "labelIds": [
+          "Label_<ID>"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -11248,
+        1744
+      ],
+      "id": "00000000-0000-4000-8000-ecea27e15b66",
+      "name": "Gmail Add AI_Processed Label (Pass)",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Gmail OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ec313sbt00000001",
+              "leftValue": "={{ $json._audit_verdict }}",
+              "rightValue": "should_be_task",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -11704,
+        1460
+      ],
+      "id": "00000000-0000-4000-8000-a331886261e5",
+      "name": "Audit Says should_be_task?"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// PERMALINK FORM, 12.15 standing requirement 2026-08-22. The account segment was a hardcoded /u/1/ - an ORDER index, not an account identity, so adding or removing any Google account silently repoints every link in the system at the wrong mailbox. ?authuser=<address> names the account instead. #all/ not #inbox/ so the link survives archiving, which is exactly what 'review later' means. Proven by clicking a generated link on an ARCHIVED email - an inbox test passes under both the durable and the non-durable form and therefore cannot distinguish them.\n// AUDIT-VERDICT DELIVERY — widened 2026-08-18 from financial_anchor_suppressed alone to EVERY\n// should_be_task verdict, per 12.05's tiered-delivery spec.\n//\n// WHY IT HAD TO WIDEN: Q1 measured ONE should_be_task verdict in four weeks, and it sat in a\n// column for nineteen days because nothing read it. The audit layer had no delivery path at all;\n// the 3d alarm covered one failure mode of sixteen.\n//\n// TIER BOUNDARY, 12.05's rule, currently routing everything to Tier 1 because the measured rate\n// is 0.25/week. ACTIVATION CONDITION, so this is not a judgement call later: if should_be_task\n// exceeds ~1/day sustained over two weeks, flip TIER2_ACTIVE and the non-urgent modes batch to a\n// digest. Below that, one path. The classification runs either way so the boundary is visible in\n// the data before anyone has to decide.\n// ACTIVATED 2026-08-23 on 12.15's Feature Wave kickoff 1. Built false in v3.13 with everything\n// routed to Tier 1 because the measured rate was 0.25/week; the split is switched on now so\n// Tier 2 batches to a daily digest and Tier 1 stays near-silent by design.\nconst TIER2_ACTIVE = true;\nconst TIER1_MODES = ['financial_anchor_suppressed','credit_alert','incoming_money',\n                     'preventive_financial_signal','security_alert','legal_regulatory',\n                     'account_activity'];\n\nfunction cut(s,n){ return Array.from(String(s==null?'':s)).slice(0,n).join(''); }\nfunction safeTg(s){ return String(s==null?'':s).replace(/[\\uD800-\\uDBFF](?![\\uDC00-\\uDFFF])/g,'').replace(/(^|[^\\uD800-\\uDBFF])[\\uDC00-\\uDFFF]/g,'$1'); }\nfunction e(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }\nfunction pick(j,k){ for (const x of k){ const v=j[x]; if(v!==undefined&&v!==null&&String(v).trim()!=='') return String(v);} return ''; }\n\nconst A_ADVERSE = /\\b(charge[d]?[\\s-]?off|delinquen\\w*|derogatory|collections?|new account (?:opened|was opened)|hard inquiry|bureau[\\s-]reported|credit (?:usage|utilization) alert|near(?:ing)? (?:its |your )?credit limit|over(?: the)? limit)\\b/i;\nconst A_MONEY   = /\\b(sent you|you received|received money|incoming|deposited|payment received|dividend|reinvest\\w*)\\b/i;\nconst A_AMOUNT  = /\\$\\s?\\d[\\d,]*(?:\\.\\d{2})?/;\nconst A_DUEWORD = /\\b(due|payable|past due|autopay|renew(?:s|al|ing)?|payment date|minimum payment)\\b/i;\nconst A_DATEISH = /\\b(\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?|\\d{4}-\\d{2}-\\d{2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s+\\d{1,2}|in\\s+\\d+\\s+days?)\\b/i;\nfunction anchorKind(t){\n  if (A_ADVERSE.test(t)) return 'adverse credit event (charge-off / collection / limit)';\n  if (A_MONEY.test(t))   return 'money movement (received / deposited / dividend)';\n  if (A_AMOUNT.test(t))  return 'an explicit amount';\n  if (A_DUEWORD.test(t) && A_DATEISH.test(t)) return 'an explicit due date';\n  return null;\n}\n// RULE-STRETCH, 12.05's proposal, built on a STRUCTURED basis rather than by parsing the model's\n// prose. The prompt maps BOTH human-asserting overrides — 3a real_human_caught_by_machine_regex\n// and 3c human_misbucketed — to failure_mode \"other\". So on a suppress-class row,\n// should_be_task + \"other\" means the stated basis was 3a or 3c, and both assert the sender is a\n// real human. If the sender ALSO matches the machine regex, the cited basis contradicts the row\n// deterministically — no model, no prose, just a comparison.\n// This is diagnostic, NOT an error signal: in the one instance we have, the verdict was RIGHT and\n// the RULE was missing. It points at gaps in the rule set. Had it existed in July it would have\n// read \"auditor claimed human-misbucketed on a noreply address\" and led straight to the absent 3d.\nconst MACHINE_SENDER = /(no-?reply|do-?not-?reply|noreply|no_reply|no\\.reply|notifications?@|alerts?@|edelivery@|voice-noreply|donotreply|mailer-daemon)/i;\nfunction ruleStretch(gateReason, mode, from){\n  // Mirrors Process Audit Result. See the comment there for why 3a is excluded.\n  if (!/^(machine_sender|bucket_suppress|topic:)/i.test(String(gateReason||''))) return '';\n  if (!MACHINE_SENDER.test(String(from||''))) return '';\n  var m = String(mode||'').trim().toLowerCase();\n  if (m === 'real_human_caught_by_machine_regex') return '';\n  if (m === 'human_misbucketed') return 'RULE_STRETCH:3c_asserts_human_but_sender_is_machine';\n  if (m === 'other') return 'RULE_STRETCH_AMBIGUOUS:pre_split_prompt_3a_or_3c';\n  return '';\n}\n\nconst out = [];\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  const mid   = pick(j,['MessageId','messageId']);\n  const from  = pick(j,['From','from']);\n  const subj  = pick(j,['Subject','subject']);\n  const when  = pick(j,['IngestTimestamp','email_date','Date']);\n  const act   = pick(j,['_classified_action_needed','ActionNeeded']);\n  const bucket= pick(j,['_classified_bucket','Bucket']);\n  const gate  = pick(j,['_task_gate_reason']);\n  const mode  = pick(j,['_audit_failure_mode']);\n  const why   = pick(j,['_audit_reasoning']);\n  const conf  = pick(j,['_audit_confidence']);\n  const kind  = anchorKind(subj+' '+(j._classified_summary||'')+' '+act);\n  const stretch = ruleStretch(gate, mode, from);\n  // TIER 1 per 12.15's ship shape: consequential failure modes, PLUS any verdict whose row\n  // carries an adverse-credit or money-movement anchor REGARDLESS of failure mode. The anchor\n  // clause is the load-bearing half - that adverse-credit notice carried no amount and no due date,\n  // so a mode-only test would have missed the very case this exists for.\n  const consequentialAnchor = !!kind && /adverse credit|money movement/i.test(kind);\n  const tier1 = !TIER2_ACTIVE || TIER1_MODES.indexOf(mode) !== -1 || consequentialAnchor;\n\n  const head = tier1 ? '\\u{1F6A8} <b>THE AUDITOR CAUGHT SOMETHING THE GATE SUPPRESSED</b>'\n                     : '\\u{1F4CB} <b>Auditor flagged a suppressed row</b>';\n  const L = [head, '',\n    'This email was classified as needing action, then suppressed. No task exists.',\n    '<b>This message is the only thing surfacing it.</b>', '',\n    '<b>From:</b> ' + e(cut(from,70)),\n    '<b>When:</b> ' + e(when || 'unknown'),\n    '<b>Subject:</b> ' + e(cut(subj,100))];\n  if (kind) L.push('<b>Financial signal:</b> ' + e(kind));\n  L.push('', '<b>What it asks of you:</b>',\n    e(cut(act,350) || '(no action text recorded \\u2014 read the email)'), '',\n    '<b>DO THIS:</b> open the email and handle it yourself. Nothing else will remind you.', '',\n    // Explicit <a> tag, not a bare URL. With a bare URL Telegram's autolinker decides where the\n    // link ends, and it ran past the newline into the following italic line — observed twice,\n    // both times swallowing the next word. An anchor tag makes the boundary explicit markup\n    // rather than a parser guess.\n    '\\u{1F517} <a href=\"https://mail.google.com/mail/?authuser=user%40example.com#all/' + e(mid) + '\">Open the email</a>');\n  if (stretch) {\n    L.push('', '<i>\\u26a0\\ufe0f The auditor justified this with a rule that says the sender is a real person, '\n      + 'but the sender is an automated address. It reached the right answer through the wrong rule, '\n      + 'which usually means a rule is MISSING. Worth telling 12.05.</i>');\n  }\n  L.push('', '<i>gate: ' + e(gate||'(none)') + ' \\u00b7 mode: ' + e(mode||'(none)')\n    + ' \\u00b7 confidence: ' + e(conf||'?') + '</i>',\n    '<i>auditor: ' + e(cut(why,220)) + '</i>');\n\n  // Tier 2 items are NOT dispatched here. They persist in the classification columns and the\n  // daily digest workflow reads them - durable-first by construction, per the ship shape.\n  if (!tier1) { console.log('[audit delivery] tier2 deferred to daily digest: ' + mid); continue; }\n  out.push({ json: { text: safeTg(L.join('\\n')), messageId: mid, tier: tier1?'tier1':'tier2',\n                     anchor_kind: kind||'', failure_mode: mode, rule_stretch: stretch,\n                     gate_reason: gate } });\n}\nconsole.log('[audit delivery] ' + out.length + ' verdict(s); tier1=' +\n  out.filter(function(o){return o.json.tier==='tier1';}).length +\n  ' rule_stretch=' + out.filter(function(o){return o.json.rule_stretch;}).length);\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -11504,
+        1460
+      ],
+      "id": "00000000-0000-4000-8000-7d3f90896c57",
+      "name": "Build Audit Alarm"
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -11304,
+        1460
+      ],
+      "id": "00000000-0000-4000-8000-aca8d7b8fb75",
+      "name": "Send Audit Alarm",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow_name: $workflow.name, event_type: 'classification.audit_verdict.alarm_sent', severity: 'warn', actor: 'system', category: 'A', result: 'delivered', message_id: $('Build Audit Alarm').first().json.messageId, anchor_kind: $('Build Audit Alarm').first().json.anchor_kind, gate_reason: $('Build Audit Alarm').first().json.gate_reason }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -11104,
+        1460
+      ],
+      "id": "00000000-0000-4000-8000-d442856c9bd7",
+      "name": "Audit Alarm Sent",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// v3.18 AUDIT BATCHING. Until v3.17 the emitter below ran once per audited email, and every POST\n// to the Audit Sink webhook is a separate cloud execution: 8-14 per cycle, ~1,460 a month, more\n// than half of everything the sink consumed. This node folds the whole cycle into ONE events\n// array, so the cycle costs one sink execution regardless of how many emails were audited.\n// Field-for-field identical to the v3.17 per-item body - same names, same string types - so the\n// rows that land in the Audit Log are indistinguishable from before.\n// REQUIRES Audit Sink v1.5 or later. v1.4 does not understand {\"events\":[...]} and would reject the\n// whole batch to the DLQ. Import the sink FIRST.\nconst items = $input.all().map(function(i){ return i.json || {}; });\nif (!items.length) { return []; }           // nothing audited this cycle: no POST at all\nconst wf = $workflow.name, ex = String($execution.id);\nconst s = function(v){ return v === undefined || v === null ? '' : String(v); };\nconst events = items.map(function(j){\n  return {\n    workflow_name: wf,\n    event_type: 'classification.item_h.verdict',\n    severity: 'info',\n    actor: 'claude_audit',\n    result: s(j._audit_verdict),\n    entity_type: 'classification_verdict',\n    entity_id: s(j.MessageId),\n    category: 'A',\n    metadata: {\n      audit_verdict: s(j._audit_verdict),\n      audit_confidence: s(j._audit_confidence),\n      audit_reasoning_redacted: s(j._audit_reasoning_redacted),\n      failure_mode: s(j._audit_failure_mode),\n      g5_mask_hit: s(j._g5_mask_hit),\n      correlation_id: s(j.MessageId)\n    },\n    execution_id: ex\n  };\n});\nreturn [{ json: { events: events, event_count: events.length } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -11656,
+        1180
+      ],
+      "id": "00000000-0000-4000-8000-1c3e37b5bf73",
+      "name": "Collect Audit Verdicts"
+    }
+  ],
+  "connections": {
+    "Read Classification Switch": {
+      "main": [
+        [
+          {
+            "node": "Classification Switch ON?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classification Switch ON?": {
+      "main": [
+        [
+          {
+            "node": "Read Master Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Master Switch": {
+      "main": [
+        [
+          {
+            "node": "Master Switch ON?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Master Switch ON?": {
+      "main": [
+        [
+          {
+            "node": "Read Ingest Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Ingest Log": {
+      "main": [
+        [
+          {
+            "node": "Read Classification Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Classification Log": {
+      "main": [
+        [
+          {
+            "node": "Filter Unclassified (Settle Window)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Unclassified (Settle Window)": {
+      "main": [
+        [
+          {
+            "node": "Read Sender Rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Sender Rules": {
+      "main": [
+        [
+          {
+            "node": "Read Prompts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Prompts": {
+      "main": [
+        [
+          {
+            "node": "Apply Item F Layer 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Item F Layer 1": {
+      "main": [
+        [
+          {
+            "node": "Route by Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Action": {
+      "main": [
+        [
+          {
+            "node": "PII Redact (safety-net)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Compute Derivation (Stage 1 + Stage 2)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Information Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Information Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handle SKIP (Ingest Status Only)": {
+      "main": [
+        [
+          {
+            "node": "Update Ingest Status=Skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Information Extractor": {
+      "main": [
+        [
+          {
+            "node": "Compute Derivation (Stage 1 + Stage 2)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Derivation (Stage 1 + Stage 2)": {
+      "main": [
+        [
+          {
+            "node": "Needs Audit? (CreateTask=No)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Audit Body": {
+      "main": [
+        [
+          {
+            "node": "Claude Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Audit": {
+      "main": [
+        [
+          {
+            "node": "Process Audit Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Audit Result": {
+      "main": [
+        [
+          {
+            "node": "Build Classification Row",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "G5 Mask AuditReasoning",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Audit Says should_be_task?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Classification Row": {
+      "main": [
+        [
+          {
+            "node": "Append to Classification Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Ingest Status=Classified": {
+      "main": [
+        [
+          {
+            "node": "Gmail Mark Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append to Classification Log": {
+      "main": [
+        [
+          {
+            "node": "Update Ingest Status=Classified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger (30 min, starting 14th)": {
+      "main": [
+        [
+          {
+            "node": "Read Classification Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Audit? (CreateTask=No)": {
+      "main": [
+        [
+          {
+            "node": "Build Audit Body",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Classification Row (Pass)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Mark Read": {
+      "main": [
+        [
+          {
+            "node": "Gmail Add AI_Processed Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PII Redact (safety-net)": {
+      "main": [
+        [
+          {
+            "node": "Mark Safety-Net Checked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Recheck Body": {
+      "main": [
+        [
+          {
+            "node": "gpt-5-mini Recheck",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gpt-5-mini Recheck": {
+      "main": [
+        [
+          {
+            "node": "Parse Recheck Verdict",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Recheck Verdict": {
+      "main": [
+        [
+          {
+            "node": "Promote?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Promote?": {
+      "main": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle SKIP (Ingest Status Only)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Safety-Net Checked": {
+      "main": [
+        [
+          {
+            "node": "Build Recheck Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "G5 Mask AuditReasoning": {
+      "main": [
+        [
+          {
+            "node": "Collect Audit Verdicts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Classification Row (Pass)": {
+      "main": [
+        [
+          {
+            "node": "Append to Classification Log (Pass)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append to Classification Log (Pass)": {
+      "main": [
+        [
+          {
+            "node": "Update Ingest Status=Classified (Pass)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Ingest Status=Classified (Pass)": {
+      "main": [
+        [
+          {
+            "node": "Gmail Mark Read (Pass)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Mark Read (Pass)": {
+      "main": [
+        [
+          {
+            "node": "Gmail Add AI_Processed Label (Pass)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Says should_be_task?": {
+      "main": [
+        [
+          {
+            "node": "Build Audit Alarm",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Build Audit Alarm": {
+      "main": [
+        [
+          {
+            "node": "Send Audit Alarm",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Audit Alarm": {
+      "main": [
+        [
+          {
+            "node": "Audit Alarm Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Audit Verdicts": {
+      "main": [
+        [
+          {
+            "node": "Emit Item H Verdict to Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

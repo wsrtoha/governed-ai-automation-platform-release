@@ -1,0 +1,1073 @@
+{
+  "id": "pf2969a66449e9b2",
+  "name": "P12 – Approval Callback Handler v2.5.7 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"update_id\": 100000001,\n  \"callback_query\": {\n    \"id\": \"callback_query_id_string\",\n    \"from\": {\n      \"id\": 100000001,\n      \"is_bot\": false,\n      \"first_name\": \"Operator\",\n      \"username\": \"Operator\"\n    },\n    \"message\": {\n      \"message_id\": 1234,\n      \"from\": {\n        \"id\": 100000001,\n        \"is_bot\": true,\n        \"first_name\": \"BotName\"\n      },\n      \"chat\": {\n        \"id\": 100000001,\n        \"type\": \"private\"\n      },\n      \"date\": 100000001,\n      \"text\": \"\\ud83d\\udee1 *APPROVAL REQUIRED*\\n\\n*Action:* task_sync_create...\"\n    },\n    \"data\": \"approve|test_TC-02_thu_1245pm\"\n  }\n}"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -848,
+        304
+      ],
+      "id": "00000000-0000-4000-8000-7d8986e5514a",
+      "name": "Callback Dispatch Trigger"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "uid-check",
+              "leftValue": "={{ $json.callback_query.from.id }}",
+              "rightValue": 100000001,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -608,
+        304
+      ],
+      "id": "00000000-0000-4000-8000-cec7f83c81a4",
+      "name": "Is Operator?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"{{ $workflow.name }}\",\n  \"event_type\": \"approval.callback.invalid_signature\",\n  \"severity\": \"security\",\n  \"actor\": \"unknown\",\n  \"result\": \"REJECTED\",\n  \"entity_type\": \"callback_request\",\n  \"metadata\": {\"from_user_id\": \"{{ $('Callback Dispatch Trigger').first().json.callback_query.from.id }}\", \"from_username\": \"{{ $('Callback Dispatch Trigger').first().json.callback_query.from.username || 'unknown' }}\", \"callback_data\": \"{{ $('Callback Dispatch Trigger').first().json.callback_query.data }}\"},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -368,
+        496
+      ],
+      "id": "00000000-0000-4000-8000-f76901428f49",
+      "name": "Audit Invalid Sender",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse callback_data format: \"decision|correlation_id\"\n// Examples: \"approve|appr_2026-05-28_000000_abc12345\"\n//           \"reject|appr_xxx\"\n//           \"override|appr_xxx\"\n\nconst callback = $input.first().json.callback_query;\nconst callbackData = callback.data || '';\nconst parts = callbackData.split('|');\n\nif (parts.length !== 2) {\n  throw new Error(`Invalid callback_data format: ${callbackData}`);\n}\n\nconst action = parts[0].toLowerCase();\nconst correlation_id = parts[1];\n\nlet decision;\nlet override_invoked = false;\n\nif (action === 'approve') {\n  decision = 'APPROVED';\n} else if (action === 'reject') {\n  decision = 'REJECTED';\n} else if (action === 'override') {\n  decision = 'APPROVED';\n  override_invoked = true;\n} else {\n  throw new Error(`Unknown action: ${action}`);\n}\n\nconst callback_timestamp = new Date().toISOString();\n\nreturn [{\n  json: {\n    callback_data: callbackData,\n    action: action,\n    decision: decision,\n    correlation_id: correlation_id,\n    override_invoked: override_invoked,\n    approver: 'Operator',\n    approver_telegram_id: callback.from.id,\n    callback_query_id: callback.id,\n    message_id: callback.message.message_id,\n    chat_id: callback.message.chat.id,\n    callback_timestamp: callback_timestamp,\n    original_message_text: callback.message.text || ''\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -352,
+        128
+      ],
+      "id": "00000000-0000-4000-8000-b754eaa2e618",
+      "name": "Parse Callback Data"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 100000001,
+          "mode": "list"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "correlation_id",
+              "lookupValue": "={{ $json.correlation_id }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": false
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -160,
+        240
+      ],
+      "id": "00000000-0000-4000-8000-850a76660c29",
+      "name": "Lookup Approval_Log Row",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "row-found",
+              "leftValue": "={{ $json.correlation_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        112,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-6a29c82bc439",
+      "name": "Was Row Found?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"{{ $workflow.name }}\",\n  \"event_type\": \"approval.callback.row_not_found\",\n  \"severity\": \"warn\",\n  \"actor\": \"system\",\n  \"result\": \"REJECTED\",\n  \"entity_type\": \"callback_request\",\n  \"metadata\": {\"correlation_id\": \"{{ $('Parse Callback Data').first().json.correlation_id }}\", \"callback_data\": \"{{ $('Parse Callback Data').first().json.callback_data }}\"},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        352,
+        400
+      ],
+      "id": "00000000-0000-4000-8000-385cc454db96",
+      "name": "Audit Row Not Found",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "status-pending",
+              "leftValue": "={{ $('Select Pending Row').first().json.status }}",
+              "rightValue": "pending",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        352,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-a9ec34b891c1",
+      "name": "Is Status Pending?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"{{ $workflow.name }}\",\n  \"event_type\": \"approval.callback.replay_detected\",\n  \"severity\": \"warn\",\n  \"actor\": \"system\",\n  \"result\": \"IGNORED\",\n  \"entity_type\": \"callback_request\",\n  \"metadata\": {\"correlation_id\": \"{{ $('Parse Callback Data').first().json.correlation_id }}\", \"current_status\": \"{{ $('Select Pending Row').first().json.status }}\", \"callback_data\": \"{{ $('Parse Callback Data').first().json.callback_data }}\"},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        656,
+        400
+      ],
+      "id": "00000000-0000-4000-8000-8d42a73e01ff",
+      "name": "Audit Replay Detected",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Per v0.3 §6.4 Option A: Use n8n internal execution lookup by correlation_id\n// instead of storing resumeUrl в Sheet\n//\n// Strategy: query n8n executions API for workflow_id of Approval Gate\n// filter by status=waiting AND find one matching our correlation_id\n//\n// NOTE: This pattern requires n8n API access. Alternative implementations:\n//   - Use n8n environment variable N8N_HOST + N8N_API_KEY\n//   - OR use $execution.resumeUrl pattern if Approval Gate stored it differently\n//\n// For Phase B initial deployment, this Code node SIMULATES the lookup.\n// Actual production implementation requires n8n API call configuration.\n\nconst correlation_id = $('Parse Callback Data').first().json.correlation_id;\nconst parsed = $('Parse Callback Data').first().json;\nconst config_lookup = $('Select Pending Row').first().json;\n\n// Construct webhook resume URL by convention\n// Approval Gate Wait node uses webhookSuffix=correlation_id pattern\n// Resume URL pattern: https://<n8n-instance>/webhook-waiting/<webhook_id>/<correlation_id>\n//\n// IMPORTANT: Verify exact n8n Wait node webhook URL pattern during Phase B testing.\n// May need adjustment based on n8n Wait node typeVersion 1.1 behavior.\n\n// For now, capture all data needed для downstream resume call\nreturn [{\n  json: {\n    correlation_id: correlation_id,\n    decision: parsed.decision,\n    override_invoked: parsed.override_invoked,\n    approver: parsed.approver,\n    callback_timestamp: parsed.callback_timestamp,\n    message_id: parsed.message_id,\n    chat_id: parsed.chat_id,\n    callback_query_id: parsed.callback_query_id,\n    original_payload_hash: config_lookup.payload_hash,\n    action_type: config_lookup.action_type,\n    tier_level: config_lookup.tier_level,\n    request_timestamp: config_lookup.request_timestamp,\n    decision_latency_seconds: Math.floor((new Date(parsed.callback_timestamp) - new Date(config_lookup.request_timestamp)) / 1000),\n    // Hash verification: callback does NOT echo payload, so hash check is not_applicable\n    // unless caller-side state tampering detected via separate mechanism\n    hash_verification_result: 'not_applicable'\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        592,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-7d8313bee1bd",
+      "name": "Find Waiting Execution"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 100000001,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "correlation_id": "={{ $json.correlation_id }}",
+            "status": "={{ $json.decision === 'APPROVED' ? 'approved' : 'rejected' }}",
+            "decision_timestamp": "={{ $json.callback_timestamp }}",
+            "approver": "={{ $json.approver }}",
+            "telegram_message_id": "={{ $json.message_id }}",
+            "override_invoked": "={{ $json.override_invoked ? 'TRUE' : 'FALSE' }}",
+            "hash_verification_result": "={{ $json.hash_verification_result }}",
+            "caller_execution_id": "={{ $('Select Pending Row').first().json.caller_execution_id }}"
+          },
+          "matchingColumns": [
+            "caller_execution_id"
+          ],
+          "schema": [
+            {
+              "id": "correlation_id",
+              "displayName": "correlation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "action_type",
+              "displayName": "action_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "payload_hash",
+              "displayName": "payload_hash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "payload_summary",
+              "displayName": "payload_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "tier_level",
+              "displayName": "tier_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "request_timestamp",
+              "displayName": "request_timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_timestamp",
+              "displayName": "decision_timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approver",
+              "displayName": "approver",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "telegram_message_id",
+              "displayName": "telegram_message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "caller_workflow_id",
+              "displayName": "caller_workflow_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "caller_execution_id",
+              "displayName": "caller_execution_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "audit_chain_hash_request",
+              "displayName": "audit_chain_hash_request",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "audit_chain_hash_decision",
+              "displayName": "audit_chain_hash_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "override_invoked",
+              "displayName": "override_invoked",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hash_verification_result",
+              "displayName": "hash_verification_result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "override_reason",
+              "displayName": "override_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "timeout_window_used",
+              "displayName": "timeout_window_used",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "resume_url",
+              "displayName": "resume_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        832,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-cfe481a2aac6",
+      "name": "Update Approval_Log Row",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "editMessageText",
+        "chatId": "={{ $('Find Waiting Execution').first().json.chat_id }}",
+        "messageId": "={{ $('Find Waiting Execution').first().json.message_id }}",
+        "text": "={{ $json.resolved_text }}",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1072,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-20af65062744",
+      "name": "Update Telegram Message",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "answerQuery"
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1312,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-7d7d192f1b63",
+      "name": "Answer Callback Query",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build resume payload for Approval Gate Wait node\n// The Wait node's Parse Callback Decision Code node expects:\n// { decision, correlation_id, approver, override_reason, hash_recomputed }\n\nconst data = $('Find Waiting Execution').first().json;\n\nreturn [{\n  json: {\n    decision: data.override_invoked ? 'OVERRIDE' : data.decision,\n    correlation_id: data.correlation_id,\n    approver: data.approver,\n    override_invoked: data.override_invoked,\n    override_reason: '',  // Wave 1-2 optional per 12.15 Q4 Option A\n    hash_verification_result: data.hash_verification_result,\n    decision_latency_seconds: data.decision_latency_seconds,\n    decision_timestamp: data.callback_timestamp\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-daf8e6f73007",
+      "name": "Build Resume Payload"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Select Pending Row').first().json.resume_url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "redirect": {
+            "redirect": {}
+          },
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1792,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-6baf94d4f035",
+      "name": "Resume Approval Gate Wait",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"{{ $workflow.name }}\",\n  \"event_type\": \"approval.callback.processed\",\n  \"severity\": \"info\",\n  \"actor\": \"{{ $('Find Waiting Execution').first().json.approver }}\",\n  \"result\": \"{{ $('Find Waiting Execution').first().json.decision }}\",\n  \"entity_type\": \"callback_request\",\n  \"metadata\": {\"correlation_id\": \"{{ $('Find Waiting Execution').first().json.correlation_id }}\", \"override_invoked\": {{ $('Find Waiting Execution').first().json.override_invoked }}, \"decision_latency_seconds\": {{ $('Find Waiting Execution').first().json.decision_latency_seconds }}, \"action_type\": \"{{ $('Find Waiting Execution').first().json.action_type }}\"},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2032,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-500a2a95e485",
+      "name": "Audit Callback Processed",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Multiple Approval_Log rows can share correlation_id (revision creates new rows).\n// Select the PENDING row with the latest requested_at (the active/revised approval).\nconst rows = $input.all().map(i => i.json);\n// Prefer pending rows\nconst pending = rows.filter(r => String(r.status||'').toLowerCase() === 'pending');\nconst pool = pending.length ? pending : rows;\n// Pick latest by requested_at (ISO timestamp)\npool.sort((a,b) => {\n  const ta = Date.parse(a.request_timestamp || a.decision_timestamp || 0) || 0;\n  const tb = Date.parse(b.request_timestamp || b.decision_timestamp || 0) || 0;\n  return tb - ta; // descending\n});\n// v2.5.5: `pending.length ? pending : rows` meant that with NO pending row an already-decided\n// row was chosen and its DEAD resume_url was POSTed - \"Your request is invalid\" on Resume\n// Approval Gate Wait (2026-08-12 19:32 PT, executions 29718/29719). That happens whenever a\n// button on an already-decided or timed-out message is tapped, which is ordinary: old approval\n// messages keep live-looking buttons in the chat forever.\n// A decided approval is a NO-OP, not an error.\nconst chosen = pool[0] || rows[0];\nconst alreadyDecided = pending.length === 0;\nif (alreadyDecided) {\n  console.log('[Callback] no pending row - already ' + String((chosen||{}).status||'unknown') + ', not resuming');\n}\nreturn [{ json: { ...(chosen||{}), _already_decided: alreadyDecided,\n                  _prior_status: String((chosen||{}).status||'unknown') } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-6c696218d9d3",
+      "name": "Select Pending Row"
+    },
+    {
+      "parameters": {
+        "jsCode": "// PERMALINK FORM, 12.15 standing requirement 2026-08-22. The account segment was a hardcoded /u/1/ - an ORDER index, not an account identity, so adding or removing any Google account silently repoints every link in the system at the wrong mailbox. ?authuser=<address> names the account instead. #all/ not #inbox/ so the link survives archiving, which is exactly what 'review later' means. Proven by clicking a generated link on an ARCHIVED email - an inbox test passes under both the durable and the non-durable form and therefore cannot distinguish them.\n// Build resolved message: escape plain text, swap header, restore clickable link (regex-robust).\nfunction esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }\nconst fw = $('Find Waiting Execution').first().json;\nconst sp = $('Select Pending Row').first().json;\nlet origText = String($('Callback Dispatch Trigger').first().json.callback_query.message.text || '');\n\n// Remove existing plain \"Open on desktop\" trailing line (before escape)\norigText = origText.replace(/\\n*\\ud83d\\udd17?\\s*Open on desktop\\s*$/i, '').replace(/\\s+$/,'');\n\nlet text = esc(origText);\n\nconst decided = fw.decision === 'APPROVED'\n  ? (fw.override_invoked ? '\\u26a0\\ufe0f OVERRIDE APPROVED' : '\\u2705 APPROVED')\n  : '\\u274c REJECTED';\ntext = text.replace('APPROVAL REQUIRED', decided);\n\n// Robustly extract ThreadId/MessageId from payload_summary (may be truncated JSON — use regex, not parse)\nconst ps = String(sp.payload_summary || '');\nlet threadId = '';\nconst tMatch = ps.match(/\"ThreadId\"\\s*:\\s*\"([^\"]+)\"/);\nconst mMatch = ps.match(/\"MessageId\"\\s*:\\s*\"([^\"]+)\"/);\nif (tMatch) threadId = tMatch[1];\nelse if (mMatch) threadId = mMatch[1];\n// Fallback: correlation_id IS the MessageId in this system\nif (!threadId) threadId = String(sp.correlation_id || '');\n\nif (threadId) {\n  const link = 'https://mail.google.com/mail/?authuser=user%40example.com#all/' + encodeURIComponent(threadId.trim());\n  text = text + '\\n\\n\\ud83d\\udd17 <a href=\"' + link + '\">Open on desktop</a>';\n}\nreturn [{ json: { resolved_text: text } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        480
+      ],
+      "id": "00000000-0000-4000-8000-1ba3cee30b0c",
+      "name": "Build Resolved Message"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "rej",
+              "leftValue": "={{ $('Find Waiting Execution').first().json.decision }}",
+              "rightValue": "REJECTED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "nottask",
+              "leftValue": "={{ $('Parse Callback Data').first().json.original_message_text }}",
+              "rightValue": "Task Creation",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2256,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-8b18a00df0aa",
+      "name": "Is Rejected?"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Find Waiting Execution').first().json.chat_id }}",
+        "text": "🗂 Draft отклонён. Создать задачу-напоминание (через 3 дня)?",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "📋 Да, создать задачу",
+                    "additionalFields": {
+                      "callback_data": "={{ 'rdt_yes|' + $('Find Waiting Execution').first().json.correlation_id }}"
+                    }
+                  },
+                  {
+                    "text": "❌ Нет",
+                    "additionalFields": {
+                      "callback_data": "={{ 'rdt_no|' + $('Find Waiting Execution').first().json.correlation_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2480,
+        144
+      ],
+      "id": "00000000-0000-4000-8000-0c60607cf196",
+      "name": "Ask Task Needed",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ach255gate0000001",
+              "leftValue": "={{ $('Select Pending Row').first().json._already_decided }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1702,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-0b399c651742",
+      "name": "Already Decided?"
+    }
+  ],
+  "connections": {
+    "Is Operator?": {
+      "main": [
+        [
+          {
+            "node": "Parse Callback Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Audit Invalid Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Callback Data": {
+      "main": [
+        [
+          {
+            "node": "Lookup Approval_Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Approval_Log Row": {
+      "main": [
+        [
+          {
+            "node": "Select Pending Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Was Row Found?": {
+      "main": [
+        [
+          {
+            "node": "Is Status Pending?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Audit Row Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Status Pending?": {
+      "main": [
+        [
+          {
+            "node": "Find Waiting Execution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Audit Replay Detected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Waiting Execution": {
+      "main": [
+        [
+          {
+            "node": "Update Approval_Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Approval_Log Row": {
+      "main": [
+        [
+          {
+            "node": "Build Resolved Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Telegram Message": {
+      "main": [
+        [
+          {
+            "node": "Answer Callback Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer Callback Query": {
+      "main": [
+        [
+          {
+            "node": "Build Resume Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Resume Payload": {
+      "main": [
+        [
+          {
+            "node": "Already Decided?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resume Approval Gate Wait": {
+      "main": [
+        [
+          {
+            "node": "Audit Callback Processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Callback Dispatch Trigger": {
+      "main": [
+        [
+          {
+            "node": "Is Operator?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Pending Row": {
+      "main": [
+        [
+          {
+            "node": "Was Row Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Resolved Message": {
+      "main": [
+        [
+          {
+            "node": "Update Telegram Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Callback Processed": {
+      "main": [
+        [
+          {
+            "node": "Is Rejected?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Rejected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Rejected?": {
+      "main": [
+        [
+          {
+            "node": "Ask Task Needed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already Decided?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Resume Approval Gate Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

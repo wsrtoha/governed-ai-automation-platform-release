@@ -1,0 +1,1785 @@
+{
+  "id": "pfbac0f5e9aec1a4",
+  "name": "P12 - Approval Gate v2.0.14 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"action_type\": \"task_sync_create\",\n  \"tier_level\": 1,\n  \"payload\": {\n    \"task_title\": \"example\",\n    \"task_notes\": \"example\",\n    \"due_date\": \"2026-05-28T17:00:00Z\"\n  },\n  \"callback_metadata\": {\n    \"workflow_id\": \"caller_wf_id\",\n    \"execution_id\": \"caller_exec_id\",\n    \"node_name\": \"Caller Node Name\"\n  },\n  \"correlation_id\": \"appr_2026-05-28_000000_abc12345\"\n}"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -33616,
+        256
+      ],
+      "id": "00000000-0000-4000-8000-33f5f4e6da2d",
+      "name": "Approval Gate Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "_Config",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "key",
+              "lookupValue": "MASTER_SWITCH"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -33200,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-62df5cfc6ac9",
+      "name": "Read Master Switch",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ms-cond-ag",
+              "leftValue": "={{ $('Read Master Switch').first().json.value }}",
+              "rightValue": "ON",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-1cc8e0271bc3",
+              "leftValue": "={{ $('Trigger Input').first().json.action_type }}",
+              "rightValue": "master_switch_enable",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -33056,
+        416
+      ],
+      "id": "00000000-0000-4000-8000-cfceb70cb14c",
+      "name": "Is Master Switch ON?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"{{ $workflow.name }}\",\n  \"event_type\": \"approval.blocked.kill_switch\",\n  \"severity\": \"warn\",\n  \"actor\": \"system\",\n  \"category\": \"B\",\n  \"result\": \"BLOCKED\",\n  \"entity_type\": \"approval_request\",\n  \"metadata\": {\"action_type\": \"{{ $('Trigger Input').first().json.action_type }}\", \"correlation_id\": \"{{ $('Trigger Input').first().json.correlation_id }}\", \"switch_value\": \"{{ $('Read Master Switch').first().json.value || 'unreachable' }}\"},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -32864,
+        640
+      ],
+      "id": "00000000-0000-4000-8000-bf996541e423",
+      "name": "Audit Kill Switch Block",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "00000000-0000-4000-8000-b770180b9d4b",
+              "name": "decision",
+              "value": "BLOCKED_KILL_SWITCH",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-d711a7d460c0",
+              "name": "correlation_id",
+              "value": "={{ $('Trigger Input').first().json.correlation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-2471ce7060a2",
+              "name": "reason",
+              "value": "Master Switch is OFF; approval gate fail-closed per §9.2",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -32688,
+        640
+      ],
+      "id": "00000000-0000-4000-8000-d7760b61af59",
+      "name": "Return BLOCKED_KILL_SWITCH"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "action_type",
+              "lookupValue": "={{ $('Trigger Input').first().json.action_type }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -32864,
+        240
+      ],
+      "id": "00000000-0000-4000-8000-b6a334b14670",
+      "name": "Lookup Approval Config",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "cfg-found",
+              "leftValue": "={{ $json.action_type }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -32688,
+        240
+      ],
+      "id": "00000000-0000-4000-8000-4595f6df6e85",
+      "name": "Was Config Found?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"{{ $workflow.name }}\",\n  \"event_type\": \"approval.blocked.gate_down\",\n  \"severity\": \"warn\",\n  \"actor\": \"system\",\n  \"category\": \"B\",\n  \"result\": \"BLOCKED\",\n  \"entity_type\": \"approval_request\",\n  \"metadata\": {\"action_type\": \"{{ $('Trigger Input').first().json.action_type }}\", \"correlation_id\": \"{{ $('Trigger Input').first().json.correlation_id }}\", \"reason\": \"action_type not found in Approval_Config or not active\"},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -32480,
+        336
+      ],
+      "id": "00000000-0000-4000-8000-2d7ab22aebbe",
+      "name": "Audit Gate Down",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "tier0",
+              "leftValue": "={{ $('Lookup Approval Config').first().json.tier_level }}",
+              "rightValue": "0",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -32480,
+        176
+      ],
+      "id": "00000000-0000-4000-8000-3f3061d95f23",
+      "name": "Is Tier 0?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"{{ $workflow.name }}\",\n  \"event_type\": \"approval.bypassed.tier_0\",\n  \"severity\": \"info\",\n  \"actor\": \"system\",\n  \"category\": \"A\",\n  \"result\": \"BYPASSED\",\n  \"entity_type\": \"approval_request\",\n  \"metadata\": {\"action_type\": \"{{ $('Trigger Input').first().json.action_type }}\", \"correlation_id\": \"{{ $('Trigger Input').first().json.correlation_id }}\", \"tier\": 0},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -32240,
+        96
+      ],
+      "id": "00000000-0000-4000-8000-93d565eeca71",
+      "name": "Audit Tier 0 Bypass",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "00000000-0000-4000-8000-d8d6b3a94c42",
+              "name": "decision",
+              "value": "BYPASSED_TIER_0",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-a13d4223ee86",
+              "name": "correlation_id",
+              "value": "={{ $('Trigger Input').first().json.correlation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-44132f8e708e",
+              "name": "tier_level",
+              "value": "=0",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -32000,
+        96
+      ],
+      "id": "00000000-0000-4000-8000-3b003bfa2f87",
+      "name": "Return BYPASSED_TIER_0"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "tier1",
+              "leftValue": "={{ $('Lookup Approval Config').first().json.tier_level }}",
+              "rightValue": "1",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -32240,
+        256
+      ],
+      "id": "00000000-0000-4000-8000-86d5e6f18de5",
+      "name": "Is Tier 1?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"{{ $workflow.name }}\",\n  \"event_type\": \"approval.blocked.tier_not_implemented\",\n  \"severity\": \"warn\",\n  \"actor\": \"system\",\n  \"category\": \"B\",\n  \"result\": \"BLOCKED\",\n  \"entity_type\": \"approval_request\",\n  \"metadata\": {\"action_type\": \"{{ $('Trigger Input').first().json.action_type }}\", \"correlation_id\": \"{{ $('Trigger Input').first().json.correlation_id }}\", \"tier\": \"{{ $('Lookup Approval Config').first().json.tier_level }}\"},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -32000,
+        512
+      ],
+      "id": "00000000-0000-4000-8000-b6f2cbebe71d",
+      "name": "Audit Tier Not Implemented",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "00000000-0000-4000-8000-be87347bc6fa",
+              "name": "decision",
+              "value": "BLOCKED_TIER_NOT_IMPLEMENTED",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-93b4966bae7b",
+              "name": "correlation_id",
+              "value": "={{ $('Trigger Input').first().json.correlation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-d6d0c98c0fcc",
+              "name": "tier_level",
+              "value": "={{ $('Lookup Approval Config').first().json.tier_level }}",
+              "type": "number"
+            },
+            {
+              "id": "00000000-0000-4000-8000-3f1f5be03ce5",
+              "name": "reason",
+              "value": "Tier 2/3 not implemented Sprint 3d-2 per 12.04 Q2 enum reservation",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -31776,
+        256
+      ],
+      "id": "00000000-0000-4000-8000-32d6dd4cc654",
+      "name": "Return BLOCKED_TIER_NOT_IMPLEMENTED"
+    },
+    {
+      "parameters": {
+        "jsCode": "// SHA-256 hash computation для §9.4 Hash Chain Discipline\nconst crypto = require('crypto');\n\nconst triggerData = $('Trigger Input').first().json;\nconst correlation_id = triggerData.correlation_id;\nconst payload = triggerData.payload || {};\n\n// Canonical serialization (sorted keys for determinism)\nfunction canonicalize(obj) {\n  if (Array.isArray(obj)) {\n    return '[' + obj.map(canonicalize).join(',') + ']';\n  }\n  if (typeof obj === 'object' && obj !== null) {\n    const keys = Object.keys(obj).sort();\n    return '{' + keys.map(k => JSON.stringify(k) + ':' + canonicalize(obj[k])).join(',') + '}';\n  }\n  return JSON.stringify(obj);\n}\n\nconst canonical = canonicalize(payload);\nconst hashInput = canonical + '|' + correlation_id;\nconst payload_hash = crypto.createHash('sha256').update(hashInput).digest('hex');\n\nreturn [{\n  json: {\n    correlation_id: correlation_id,\n    action_type: triggerData.action_type,\n    tier_level: triggerData.tier_level,\n    payload: payload,\n    payload_hash: payload_hash,\n    callback_metadata: triggerData.callback_metadata,\n    request_timestamp: new Date().toISOString(),\n    config: $('Lookup Approval Config').first().json\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -32016,
+        368
+      ],
+      "id": "00000000-0000-4000-8000-5083b5e77306",
+      "name": "Compute Payload Hash"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 100000001,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "correlation_id": "={{ $json.correlation_id }}",
+            "action_type": "={{ $json.action_type }}",
+            "payload_hash": "={{ $json.payload_hash }}",
+            "payload_summary": "={{ JSON.stringify($json.payload).substring(0, 500) }}",
+            "tier_level": "={{ $json.tier_level }}",
+            "request_timestamp": "={{ $json.request_timestamp }}",
+            "status": "pending",
+            "caller_workflow_id": "={{ $json.callback_metadata.workflow_id }}",
+            "caller_execution_id": "={{ $json.callback_metadata.execution_id }}",
+            "override_invoked": "FALSE",
+            "hash_verification_result": "not_applicable",
+            "resume_url": "={{ $execution.resumeUrl }}"
+          },
+          "schema": [
+            {
+              "id": "correlation_id",
+              "displayName": "correlation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "action_type",
+              "displayName": "action_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload_hash",
+              "displayName": "payload_hash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload_summary",
+              "displayName": "payload_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tier_level",
+              "displayName": "tier_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "request_timestamp",
+              "displayName": "request_timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_timestamp",
+              "displayName": "decision_timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "approver",
+              "displayName": "approver",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "telegram_message_id",
+              "displayName": "telegram_message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "caller_workflow_id",
+              "displayName": "caller_workflow_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "caller_execution_id",
+              "displayName": "caller_execution_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "audit_chain_hash_request",
+              "displayName": "audit_chain_hash_request",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "audit_chain_hash_decision",
+              "displayName": "audit_chain_hash_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "override_invoked",
+              "displayName": "override_invoked",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hash_verification_result",
+              "displayName": "hash_verification_result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "override_reason",
+              "displayName": "override_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "timeout_window_used",
+              "displayName": "timeout_window_used",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "resume_url",
+              "displayName": "resume_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -31776,
+        80
+      ],
+      "id": "00000000-0000-4000-8000-21e5045f5295",
+      "name": "Write Approval_Log Pending",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"{{ $workflow.name }}\",\n  \"event_type\": \"approval.requested\",\n  \"severity\": \"info\",\n  \"actor\": \"system\",\n  \"category\": \"A\",\n  \"result\": \"PENDING\",\n  \"entity_type\": \"approval_request\",\n  \"metadata\": {\"action_type\": \"{{ $('Compute Payload Hash').first().json.action_type }}\", \"correlation_id\": \"{{ $('Compute Payload Hash').first().json.correlation_id }}\", \"tier\": 1, \"payload_hash\": \"{{ $('Compute Payload Hash').first().json.payload_hash }}\", \"caller_workflow_id\": \"{{ $('Compute Payload Hash').first().json.callback_metadata.workflow_id }}\"},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -31600,
+        368
+      ],
+      "id": "00000000-0000-4000-8000-5a56c362ccdb",
+      "name": "Audit approval.requested",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "={{ ($('Trigger Input').first().json && $('Trigger Input').first().json.payload && $('Trigger Input').first().json.payload.telegram_display) || '⚠️ APPROVAL REQUIRED (display string missing — caller must build via shared utility per §10.6.1)' }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "✅ Approve",
+                    "additionalFields": {
+                      "callback_data": "=approve|{{ (($('Trigger Input').first().json && $('Trigger Input').first().json.correlation_id) || 'unknown').toString().substring(0, 50) }}"
+                    }
+                  },
+                  {
+                    "text": "❌ Reject",
+                    "additionalFields": {
+                      "callback_data": "=reject|{{ (($('Trigger Input').first().json && $('Trigger Input').first().json.correlation_id) || 'unknown').toString().substring(0, 50) }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "⚠️ Override",
+                    "additionalFields": {
+                      "callback_data": "=override|{{ (($('Trigger Input').first().json && $('Trigger Input').first().json.correlation_id) || 'unknown').toString().substring(0, 50) }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -31472,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-3bf917dff501",
+      "name": "Send Approval Telegram",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "resumeAmount": "={{ $('Compute Applicable Timeout').first().json.applicable_timeout_seconds }}",
+        "resumeUnit": "seconds",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -31344,
+        448
+      ],
+      "id": "00000000-0000-4000-8000-3166cd113ae6",
+      "name": "Wait for Callback"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Phase D v2.0.1: Parse callback OR detect limitWaitTime timeout fired\n// FIXED v2.0.1: Wait node resume webhook wraps callback в 'body' field\n// Input structure: { headers, body: { decision, correlation_id, approver, ... }, webhookUrl, executionMode }\n\nconst raw = $input.first()?.json || {};\nconst cb = raw.body || raw;  // Try body wrapper first, fallback к root level\nconst compute = $('Compute Applicable Timeout').first().json;\n\n// Detect timeout: if no decision field present even после unwrapping, limitWaitTime fired\nconst isTimeout = !cb.decision;\n\nif (isTimeout) {\n  const request_time = $('Write Approval_Log Pending').first().json.request_timestamp || new Date().toISOString();\n  const elapsed = (new Date() - new Date(request_time)) / 1000;\n  \n  return [{\n    json: {\n      decision: 'TIMEOUT',\n      correlation_id: compute.correlation_id,\n      approver: 'system',\n      decision_timestamp: new Date().toISOString(),\n      override_invoked: false,\n      override_reason: '',\n      hash_verification_result: 'not_applicable',\n      decision_latency_seconds: elapsed,\n      timeout_fired: true,\n      applied_timeout_seconds: compute.applicable_timeout_seconds\n    }\n  }];\n}\n\n// Normal callback path - data unwrapped от body\nreturn [{\n  json: {\n    decision: cb.decision || 'UNKNOWN',\n    correlation_id: cb.correlation_id || compute.correlation_id,\n    approver: cb.approver || 'Operator',\n    decision_timestamp: cb.decision_timestamp || new Date().toISOString(),\n    override_invoked: cb.decision === 'OVERRIDE' || cb.override_invoked === true,\n    override_reason: cb.override_reason || '',\n    hash_verification_result: cb.hash_verification_result || 'not_applicable',\n    decision_latency_seconds: cb.decision_latency_seconds || 0,\n    timeout_fired: false\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -31200,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-692e8cc7a9b8",
+      "name": "Parse Callback Decision"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 100000001,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "correlation_id": "={{ $json.correlation_id }}",
+            "status": "={{ $json.timeout_fired ? 'timed_out' : ($json.decision === 'SUPERSEDED' ? 'superseded' : ($json.decision === 'APPROVED' || $json.decision === 'OVERRIDE' ? 'approved' : ($json.decision === 'REJECTED' ? 'rejected' : 'blocked'))) }}",
+            "decision_timestamp": "={{ $json.decision_timestamp }}",
+            "approver": "={{ $json.approver }}",
+            "override_invoked": "={{ $json.override_invoked ? 'TRUE' : 'FALSE' }}",
+            "override_reason": "={{ $json.override_reason }}",
+            "hash_verification_result": "={{ $json.hash_verification_result }}",
+            "caller_execution_id": "={{ $('Write Approval_Log Pending').first().json.caller_execution_id }}"
+          },
+          "matchingColumns": [
+            "caller_execution_id"
+          ],
+          "schema": [
+            {
+              "id": "correlation_id",
+              "displayName": "correlation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "action_type",
+              "displayName": "action_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "payload_hash",
+              "displayName": "payload_hash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "payload_summary",
+              "displayName": "payload_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "tier_level",
+              "displayName": "tier_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "request_timestamp",
+              "displayName": "request_timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_timestamp",
+              "displayName": "decision_timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approver",
+              "displayName": "approver",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "telegram_message_id",
+              "displayName": "telegram_message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "caller_workflow_id",
+              "displayName": "caller_workflow_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "caller_execution_id",
+              "displayName": "caller_execution_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "audit_chain_hash_request",
+              "displayName": "audit_chain_hash_request",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "audit_chain_hash_decision",
+              "displayName": "audit_chain_hash_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "override_invoked",
+              "displayName": "override_invoked",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hash_verification_result",
+              "displayName": "hash_verification_result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "override_reason",
+              "displayName": "override_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "timeout_window_used",
+              "displayName": "timeout_window_used",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "resume_url",
+              "displayName": "resume_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -31088,
+        464
+      ],
+      "id": "00000000-0000-4000-8000-847397b11e6a",
+      "name": "Update Approval_Log Decision",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"{{ $workflow.name }}\",\n  \"event_type\": \"{{ $('Parse Callback Decision').first().json.timeout_fired ? 'approval.timeout' : ($('Parse Callback Decision').first().json.decision === 'APPROVED' ? 'approval.granted' : ($('Parse Callback Decision').first().json.decision === 'REJECTED' ? 'approval.rejected' : ($('Parse Callback Decision').first().json.override_invoked ? 'approval.override' : 'approval.blocked.unknown'))) }}\",\n  \"severity\": \"{{ $('Parse Callback Decision').first().json.override_invoked ? 'security' : ($('Parse Callback Decision').first().json.timeout_fired ? 'warn' : 'info') }}\",\n  \"actor\": \"{{ $('Parse Callback Decision').first().json.approver }}\",\n  \"category\": \"B\",\n  \"result\": \"{{ $('Parse Callback Decision').first().json.decision }}\",\n  \"entity_type\": \"approval_request\",\n  \"metadata\": {\"correlation_id\": \"{{ $('Parse Callback Decision').first().json.correlation_id }}\", \"override_invoked\": {{ $('Parse Callback Decision').first().json.override_invoked }}, \"override_reason\": \"{{ $('Parse Callback Decision').first().json.override_reason }}\", \"hash_verification_result\": \"{{ $('Parse Callback Decision').first().json.hash_verification_result }}\", \"decision_latency_seconds\": {{ $('Parse Callback Decision').first().json.decision_latency_seconds }}, \"timeout_fired\": {{ $('Parse Callback Decision').first().json.timeout_fired }}, \"applied_timeout_seconds\": {{ $('Compute Applicable Timeout').first().json.applicable_timeout_seconds }}},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -30976,
+        240
+      ],
+      "id": "00000000-0000-4000-8000-b2e2817016ed",
+      "name": "Audit approval decision",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "00000000-0000-4000-8000-99e0a86e27d2",
+              "name": "decision",
+              "value": "={{ $('Parse Callback Decision').first().json.decision }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-b7894de45a87",
+              "name": "correlation_id",
+              "value": "={{ $('Parse Callback Decision').first().json.correlation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-fc83495b6924",
+              "name": "approver",
+              "value": "={{ $('Parse Callback Decision').first().json.approver }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-f06cf2c44c79",
+              "name": "decision_timestamp",
+              "value": "={{ $('Parse Callback Decision').first().json.decision_timestamp }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-3b28e2e10feb",
+              "name": "override_invoked",
+              "value": "={{ $('Parse Callback Decision').first().json.override_invoked }}",
+              "type": "boolean"
+            },
+            {
+              "id": "00000000-0000-4000-8000-d4f21c81ef1e",
+              "name": "hash_verification_result",
+              "value": "={{ $('Parse Callback Decision').first().json.hash_verification_result }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -30848,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-d71d50f7f73a",
+      "name": "Return Final Decision"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "00000000-0000-4000-8000-0f7d3a34ac1a",
+              "name": "decision",
+              "value": "BLOCKED_GATE_DOWN",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-5a1aa453afe0",
+              "name": "correlation_id",
+              "value": "={{ $('Trigger Input').first().json.correlation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-59137a5750ec",
+              "name": "reason",
+              "value": "action_type not configured in Approval_Config or not active",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -32240,
+        400
+      ],
+      "id": "00000000-0000-4000-8000-c28e63394fdd",
+      "name": "Return BLOCKED_GATE_DOWN"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -33776,
+        576
+      ],
+      "id": "00000000-0000-4000-8000-5a940c9953f5",
+      "name": "Manual Test Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Test data для manual TC-XX execution.\n// EDIT this block к change test parameters between test cases.\n\nreturn [{\n  json: {\n    action_type: 'task_sync_create',\n    tier_level: 1,\n    payload: {\n      task_title: 'TC-02 test task',\n      task_notes: 'Testing Approval Gate Tier 1 happy path',\n      due_date: '2026-05-29T17:00:00Z',\n      google_task_list_id: 'AI Assistant Queue'\n    },\n    callback_metadata: {\n      workflow_id: 'manual_TC-02',\n      execution_id: 'manual_TC-02_exec',\n      node_name: 'Manual TC-02 Test'\n    },\n    correlation_id: 'test_TC-02_' + new Date().toISOString().replace(/[:.]/g, '-').substring(0, 19)\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -33632,
+        560
+      ],
+      "id": "00000000-0000-4000-8000-b21a5437b6f8",
+      "name": "TC-02 Test Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Convergence point - both triggers feed here\n// Pass input data unchanged downstream\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -33392,
+        336
+      ],
+      "id": "00000000-0000-4000-8000-0b61b071d4d1",
+      "name": "Trigger Input"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Phase D: Compute Applicable Timeout per 12.15 Option γ Hybrid ruling\nconst config = $('Lookup Approval Config').first().json;\nconst triggerData = $('Trigger Input').first().json;\n\nconst CANONIZED_BUSINESS_SECONDS = 4 * 3600;\nconst CANONIZED_NONBUSINESS_SECONDS = 12 * 3600;\n\nfunction parseTimeout(value) {\n  if (value === null || value === undefined || value === '' || value === 'NULL') return null;\n  const n = parseInt(value, 10);\n  return isNaN(n) ? null : n;\n}\n\nconst override_business = parseTimeout(config.timeout_business_seconds);\nconst override_nonbusiness = parseTimeout(config.timeout_nonbusiness_seconds);\n\nconst now = new Date();\nconst ptFormatter = new Intl.DateTimeFormat('en-US', {\n  timeZone: 'America/Los_Angeles',\n  hour: 'numeric',\n  hour12: false,\n  weekday: 'short'\n});\nconst parts = ptFormatter.formatToParts(now);\nconst hour = parseInt(parts.find(p => p.type === 'hour').value, 10);\nconst weekday = parts.find(p => p.type === 'weekday').value;\n\nconst isWeekday = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].includes(weekday);\nconst isBusinessHour = hour >= 9 && hour < 18;\nconst is_business_time = isWeekday && isBusinessHour;\n\nconst business_timeout = override_business !== null ? override_business : CANONIZED_BUSINESS_SECONDS;\nconst nonbusiness_timeout = override_nonbusiness !== null ? override_nonbusiness : CANONIZED_NONBUSINESS_SECONDS;\nconst applicable_timeout_seconds = is_business_time ? business_timeout : nonbusiness_timeout;\n\nconst override_invoked = (override_business !== null) || (override_nonbusiness !== null);\n\nreturn [{\n  json: {\n    correlation_id: triggerData.correlation_id,\n    action_type: triggerData.action_type,\n    tier_level: triggerData.tier_level,\n    payload: triggerData.payload,\n    callback_metadata: triggerData.callback_metadata,\n    applicable_timeout_seconds: applicable_timeout_seconds,\n    time_of_day_classification: is_business_time ? 'business' : 'non_business',\n    is_business_time: is_business_time,\n    pt_hour: hour,\n    pt_weekday: weekday,\n    override_business_seconds: override_business,\n    override_nonbusiness_seconds: override_nonbusiness,\n    override_invoked: override_invoked,\n    canonized_business_seconds: CANONIZED_BUSINESS_SECONDS,\n    canonized_nonbusiness_seconds: CANONIZED_NONBUSINESS_SECONDS,\n    description: config.description || ''\n  }\n}];"
+      },
+      "id": "00000000-0000-4000-8000-a0dcf8c5585e",
+      "name": "Compute Applicable Timeout",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -32048,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "override-invoked-check",
+              "leftValue": "={{ $json.override_invoked }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-08e206e22921",
+      "name": "Is Override Invoked?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -31808,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflow_name\": \"{{ $workflow.name }}\",\n  \"event_type\": \"approval.config.timeout_override\",\n  \"severity\": \"info\",\n  \"actor\": \"system\",\n  \"category\": \"B\",\n  \"result\": \"OVERRIDE_APPLIED\",\n  \"entity_type\": \"approval_config\",\n  \"entity_id\": \"{{ $('Compute Applicable Timeout').first().json.action_type }}\",\n  \"metadata\": {\"action_type\": \"{{ $('Compute Applicable Timeout').first().json.action_type }}\", \"override_business_seconds\": \"{{ $('Compute Applicable Timeout').first().json.override_business_seconds }}\", \"override_nonbusiness_seconds\": \"{{ $('Compute Applicable Timeout').first().json.override_nonbusiness_seconds }}\", \"applied_timeout_seconds\": {{ $('Compute Applicable Timeout').first().json.applicable_timeout_seconds }}, \"time_of_day\": \"{{ $('Compute Applicable Timeout').first().json.time_of_day_classification }}\", \"description\": \"{{ $('Compute Applicable Timeout').first().json.description }}\", \"correlation_id\": \"{{ $('Compute Applicable Timeout').first().json.correlation_id }}\"},\n  \"execution_id\": \"{{ $execution.id }}\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "00000000-0000-4000-8000-95463ea2cb81",
+      "name": "Audit approval.config.timeout_override",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -31504,
+        640
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    }
+  ],
+  "connections": {
+    "Is Override Invoked?": {
+      "main": [
+        [
+          {
+            "node": "Audit approval.config.timeout_override",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Compute Payload Hash",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit approval.config.timeout_override": {
+      "main": [
+        [
+          {
+            "node": "Compute Payload Hash",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Compute Payload Hash",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval Gate Trigger": {
+      "main": [
+        [
+          {
+            "node": "Trigger Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Master Switch": {
+      "main": [
+        [
+          {
+            "node": "Is Master Switch ON?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Master Switch ON?": {
+      "main": [
+        [
+          {
+            "node": "Lookup Approval Config",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Audit Kill Switch Block",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Kill Switch Block": {
+      "main": [
+        [
+          {
+            "node": "Return BLOCKED_KILL_SWITCH",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return BLOCKED_KILL_SWITCH",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Approval Config": {
+      "main": [
+        [
+          {
+            "node": "Was Config Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Was Config Found?": {
+      "main": [
+        [
+          {
+            "node": "Is Tier 0?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Audit Gate Down",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Gate Down": {
+      "main": [
+        [
+          {
+            "node": "Return BLOCKED_GATE_DOWN",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return BLOCKED_GATE_DOWN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Tier 0?": {
+      "main": [
+        [
+          {
+            "node": "Audit Tier 0 Bypass",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Tier 1?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Tier 0 Bypass": {
+      "main": [
+        [
+          {
+            "node": "Return BYPASSED_TIER_0",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return BYPASSED_TIER_0",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Tier 1?": {
+      "main": [
+        [
+          {
+            "node": "Compute Applicable Timeout",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Audit Tier Not Implemented",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Tier Not Implemented": {
+      "main": [
+        [
+          {
+            "node": "Return BLOCKED_TIER_NOT_IMPLEMENTED",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return BLOCKED_TIER_NOT_IMPLEMENTED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Payload Hash": {
+      "main": [
+        [
+          {
+            "node": "Write Approval_Log Pending",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Approval_Log Pending": {
+      "main": [
+        [
+          {
+            "node": "Audit approval.requested",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit approval.requested": {
+      "main": [
+        [
+          {
+            "node": "Send Approval Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Approval Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Approval Telegram": {
+      "main": [
+        [
+          {
+            "node": "Wait for Callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Callback": {
+      "main": [
+        [
+          {
+            "node": "Parse Callback Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Callback Decision": {
+      "main": [
+        [
+          {
+            "node": "Update Approval_Log Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Approval_Log Decision": {
+      "main": [
+        [
+          {
+            "node": "Audit approval decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit approval decision": {
+      "main": [
+        [
+          {
+            "node": "Return Final Decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Final Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "TC-02 Test Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TC-02 Test Data": {
+      "main": [
+        [
+          {
+            "node": "Trigger Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger Input": {
+      "main": [
+        [
+          {
+            "node": "Read Master Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Applicable Timeout": {
+      "main": [
+        [
+          {
+            "node": "Is Override Invoked?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

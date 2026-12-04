@@ -1,0 +1,251 @@
+{
+  "id": "pf348d6818963869",
+  "name": "P12 – Bridge Sender v1.2 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -272,
+        160
+      ],
+      "id": "00000000-0000-4000-8000-50c7e173ff6f",
+      "name": "Every 30 min"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT enabled FROM p12_master_switch WHERE id=1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -64,
+        160
+      ],
+      "id": "00000000-0000-4000-8000-6fe5d94728bf",
+      "name": "Master Switch Check",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-22e1519e4973",
+              "leftValue": "={{ $json.enabled }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        144,
+        160
+      ],
+      "id": "00000000-0000-4000-8000-ae090206c4a7",
+      "name": "Enabled?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, doc_id, obligation_type, to_char(due_date,'YYYY-MM-DD') AS due_date, amount, correspondent, doc_title, egress_class, to_char(created_at,'YYYY-MM-DD HH24:MI') AS created_at FROM p12_bridge_queue WHERE sent=FALSE ORDER BY id LIMIT 10;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        336,
+        80
+      ],
+      "id": "00000000-0000-4000-8000-fff0ad10aaf1",
+      "name": "Get Unsent",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        64
+      ],
+      "id": "00000000-0000-4000-8000-ab0b841d372b",
+      "name": "Append to Sheet",
+      "credentials": {
+        "googleApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Service Account (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE p12_bridge_queue SET sent=TRUE, sent_at=now() WHERE id=$1;",
+        "options": {
+          "queryReplacement": "={{ $('Shape Row').itemMatching($itemIndex).json.event_id }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        944,
+        64
+      ],
+      "id": "00000000-0000-4000-8000-b7cd37143922",
+      "name": "Mark Sent",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// v1.2 (12.15 RULING-0001 R3 / RULING-0002 R1'): egress allowlist, enforced here independently of DSC.\n// Only egress_class 'full' leaves with title and sender; NULL (rows queued before the column existed),\n// 'generic' or any other value leaves as {event_id, doc_id, type, due_date, amount} with a generic title\n// and no correspondent (fail closed).\n// G5 (§9.1.2.1) on 'full' rows: same length-preserving 7+ digit mask as the other P12 placements\n// (x...last4). C2: if masking fails, the row leaves in the generic form, never unmasked.\nfunction maskDigits(s){ return String(s||'').replace(/\\d{7,}/g,(m)=>'x'.repeat(m.length-4)+m.slice(-4)); }\nconst generic = 'Sensitive document - see Paperless #' + $json.doc_id;\nlet title = generic, corr = '', maskHits = 0;\nif (String($json.egress_class || '').trim() === 'full') {\n  try {\n    const rawT = String($json.doc_title || ''), rawC = String($json.correspondent || '');\n    maskHits = (rawT.match(/\\d{7,}/g) || []).length + (rawC.match(/\\d{7,}/g) || []).length;\n    title = maskDigits(rawT); corr = maskDigits(rawC);\n    if (maskHits) console.log('[P12 Bridge Sender] G5 mask hit', JSON.stringify({ event_id: $json.id, hits: maskHits }));\n  } catch (e) { title = generic; corr = ''; }\n}\nreturn { json: {\n  event_id: $json.id,\n  doc_id: $json.doc_id,\n  obligation_type: $json.obligation_type,\n  due_date: $json.due_date || '',\n  amount: $json.amount===null? '' : $json.amount,\n  correspondent: corr,\n  doc_title: title,\n  status: 'new',\n  created_at: $json.created_at || '',\n  processed_at: ''\n} };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        80
+      ],
+      "id": "00000000-0000-4000-8000-50693a9e5d9f",
+      "name": "Shape Row"
+    }
+  ],
+  "connections": {
+    "Every 30 min": {
+      "main": [
+        [
+          {
+            "node": "Master Switch Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Master Switch Check": {
+      "main": [
+        [
+          {
+            "node": "Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Get Unsent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Unsent": {
+      "main": [
+        [
+          {
+            "node": "Shape Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Mark Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Row": {
+      "main": [
+        [
+          {
+            "node": "Append to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

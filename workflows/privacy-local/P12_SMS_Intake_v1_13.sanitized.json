@@ -1,0 +1,683 @@
+{
+  "id": "pf8da05a162beb04",
+  "name": "P12 – SMS Intake v1.13 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "demo-sms-intake",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -6304,
+        208
+      ],
+      "id": "00000000-0000-4000-8000-90d6017b6b3e",
+      "name": "SMS Webhook"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT enabled FROM p12_master_switch WHERE id=1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -6128,
+        208
+      ],
+      "id": "00000000-0000-4000-8000-1c6ed8d1adac",
+      "name": "Master Switch Check",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-3f18aacb82e1",
+              "leftValue": "={{ $json.enabled }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -5952,
+        208
+      ],
+      "id": "00000000-0000-4000-8000-32412ad865de",
+      "name": "Enabled?"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "disabled",
+        "options": {
+          "responseCode": 503
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -5776,
+        368
+      ],
+      "id": "00000000-0000-4000-8000-7cabf87192f9",
+      "name": "Respond 503 Disabled"
+    },
+    {
+      "parameters": {
+        "jsCode": "const wh=$('SMS Webhook').item.json;\nconst h=wh.headers||{};\nconst b=wh.body||{};\nconst p=b.payload||{};\nlet reject='', drop_event=false;\nif(String(h['tailscale-user-login']||'')!=='user@example.com') reject='bad-tailnet-identity';\nelse if(String(b.event||'')!=='sms:received') drop_event=true;\nelse{\n  const ts=parseInt(h['x-timestamp']||'0',10);\n  if(ts>0){ const skew=Math.abs(Date.now()/1000 - ts); if(skew>300) reject='timestamp-skew'; }\n}\nconst body=String(p.message||'').replace(/\\\\n/g,'\\n').trim();\nconst sender=String(p.sender||p.phoneNumber||'');\nconst shortcode=/^\\d{4,6}$/.test(sender.replace('+',''));\nreturn [{ json:{ _reject:reject, _drop_event:drop_event, message_id:String(p.messageId||''), delivery_id:String(b.id||''), sender, sender_is_shortcode:shortcode, body, received_at:String(p.receivedAt||'') } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -5776,
+        112
+      ],
+      "id": "00000000-0000-4000-8000-a87c86774b87",
+      "name": "Auth + Extract"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-375e5b9edc3f",
+              "leftValue": "={{ $json._drop_event }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -5616,
+        112
+      ],
+      "id": "00000000-0000-4000-8000-8cfc01d6d9db",
+      "name": "Wrong Event?"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "ignored",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -5424,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-9d0708d68413",
+      "name": "Respond 200 Ignored"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-3afd874e3089",
+              "leftValue": "={{ $json._reject }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -5424,
+        160
+      ],
+      "id": "00000000-0000-4000-8000-53caa4ab8875",
+      "name": "Auth OK?"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ 'rejected: ' + $json._reject }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -5248,
+        320
+      ],
+      "id": "00000000-0000-4000-8000-8402d94439a7",
+      "name": "Respond 401"
+    },
+    {
+      "parameters": {
+        "jsCode": "const d=$json;\nconst body=d.body; const bl=body.length; const lc=body.toLowerCase();\nlet decision='pending', reason='';\n// v1.7 CANARY RECOGNIZER — FIRST check, pre-Layer-A, dual-match FAIL-CLOSED (12.07 ruling):\n// sender must equal SIM2's number AND body must carry the canary token shape. Either alone -> normal path.\nconst CANARY_SENDER='+<NUMERIC_ID>';\nconst canaryToken=/^P12-CANARY-\\d{4}-\\d{2}-\\d{2}-7f3k9x$/.test(body.trim());\nconst sysToken=/^\\[P12-SYS-7f3k9x\\]/.test(body.trim());\nif(d.sender===CANARY_SENDER && sysToken){\n  return [{ json:{ ...d, _decision:'p12_self', _status:'p12_self', _reason:'self:sys-token', _meta:{ body_length:bl, digit_token_count:0, longest_digit_run:0, has_dollar:body.includes('$'), has_letters:true } } }];\n}\nif(d.sender===CANARY_SENDER && canaryToken){\n  return [{ json:{ ...d, _decision:'canary', _status:'canary', _reason:'canary:dual-match', _meta:{ body_length:bl, digit_token_count:0, longest_digit_run:0, has_dollar:false, has_letters:true } } }];\n}\nconst tokens=body.match(/\\b\\d{4,8}\\b/g)||[];\nconst runs=body.match(/\\d+/g)||[];\nconst meta={ body_length:bl, digit_token_count:tokens.length, longest_digit_run:runs.reduce((m,r)=>Math.max(m,r.length),0), has_dollar:body.includes('$'), has_letters:/[a-z]/i.test(body) };\nconst OTP_PHRASES=['verification code','one-time','one time code','otp','security code','login code','authentication code','2fa','do not share','never share','passcode'];\nconst phraseHit=OTP_PHRASES.find(x=>lc.includes(x));\nconst E1=meta.has_dollar;\nconst E2=/\\b(due|payment|pay|paid|balance|charge|charged|invoice|bill|statement|autopay|declined|deposit|overdue|owe)\\b/i.test(body)||lc.includes('past due');\nconst E3=/(ending(\\s+in)?|acct|account|#|x)\\s*\\d{4,8}/i.test(body);\nconst E4=/\\b(appointment|appt|reschedule|refill|rx|prescription|pickup|ready|delivery|delivered|shipped|tracking|arriving|order)\\b/i.test(body);\nconst E5=/\\d{3}[-.\\s]\\d{3}[-.\\s]\\d{4}/.test(body);\nconst exemptList=[E1&&'E1',E2&&'E2',E3&&'E3',E4&&'E4',E5&&'E5'].filter(Boolean);\nconst exempt=exemptList.length>0;\nconst standaloneToken=/(^|[^a-z0-9])\\d{4,8}([^a-z0-9]|$)/i.test(body);\nconst otpOverride=E1||E2||E3||E4;\nif(phraseHit && !otpOverride){ decision='otp'; reason='layerA:'+phraseHit; }\nelse if(!phraseHit && standaloneToken && bl<200 && !exempt){ decision='otp'; reason=(d.sender_is_shortcode?'layerC':'layerB')+':token'; }\nif(decision==='pending'){\n  const hasDate=/\\b(\\d{1,2}[\\/\\-]\\d{1,2}([\\/\\-]\\d{2,4})?|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?,?\\s{1,2}\\d{1,2}|\\d{1,2}\\s{1,2}(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow)\\b/i.test(body);\n  const hasRelDeadline=/\\b\\d+\\s*(day|days|hour|hours|hr|hrs|week|weeks)\\s+(left|remaining)\\b|\\bexpires?\\s+(in|on|soon)\\b|\\blast\\s+(day|chance)\\b/i.test(body);\n  const hasMoney=/[$]\\s?\\d/.test(body);\n  const hasDeadlineVerb=/\\b(due|pay|expire|renew|respond|appear|submit|confirm|attend)\\b/i.test(body);\n  const hasSignal=hasDate||hasRelDeadline||hasMoney||hasDeadlineVerb||E4;\n  const NOISE=['reply stop','msg & data rates','msg&data rates','msg freq varies','text stop to','unsubscribe','reply help','for help with text banking','msg&data rates may apply','msg and data rates may apply'];\n  const hasNoise=NOISE.some(x=>lc.includes(x));\n  const botGreeting=/^hello,? i'?m [a-z]+!/i.test(body);\n  if(botGreeting){ reason='noise:bot-greeting'; }\n  else if(bl<12 && !hasSignal){ reason='noise:too-short'; }\n  else if(hasNoise && !hasSignal){ reason='noise:compliance-no-signal'; }\n  else if(d.sender_is_shortcode && !hasSignal){ reason='noise:shortcode-no-signal'; }\n  else if(exemptList.length>0){ reason=(phraseHit?'otpPhrase+':'')+'kept:'+exemptList.join(','); }\n  else if(hasSignal){ reason=(phraseHit?'otpPhrase+':'')+'kept:signal'; }\n  else { reason='kept:default'; }\n}\nconst status = decision==='otp' ? 'otp_dropped' : 'pending';\nreturn [{ json:{ ...d, _decision:decision, _status:status, _reason:reason, _meta:meta } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -5248,
+        80
+      ],
+      "id": "00000000-0000-4000-8000-40fee90f854b",
+      "name": "OTP + Noise Filter"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO p12_sms_inbox (message_id, delivery_id, sender, sender_is_shortcode, body, received_at, status, layer1_reason) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (message_id, received_at) DO NOTHING;",
+        "options": {
+          "queryReplacement": "={{ $json.message_id }},{{ $json.delivery_id }},{{ $json.sender }},{{ $json.sender_is_shortcode }},{{ $json.body }},{{ $json.received_at }},{{ $json._status }},{{ $json._reason }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -5072,
+        80
+      ],
+      "id": "00000000-0000-4000-8000-f3e5144c5dc7",
+      "name": "Store SMS",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-73fb50348ddf",
+              "leftValue": "={{ $('OTP + Noise Filter').item.json._decision }}",
+              "rightValue": "otp",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -4896,
+        80
+      ],
+      "id": "00000000-0000-4000-8000-3ca2d1ad4d48",
+      "name": "Is OTP?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sd=$getWorkflowStaticData('global');\nsd.otp_dropped=(sd.otp_dropped||0)+1;\nconst d=$('OTP + Noise Filter').item.json;\nconst m=d._meta||{body_length:0,digit_token_count:0,longest_digit_run:0,has_dollar:false,has_letters:false};\n// v1.9: emit VALUES as fields. No SQL string is built here — the Postgres node\n// carries a static parameterized query ($1..$9). AD-022 closure.\nreturn [{ json:{\n  received_at: d.received_at ? String(d.received_at) : null,\n  sender: String(d.sender||'unknown'),\n  sender_is_shortcode: !!d.sender_is_shortcode,\n  body_length: Number(m.body_length)||0,\n  rule_fired: String(d._reason||''),\n  digit_token_count: Number(m.digit_token_count)||0,\n  longest_digit_run: Number(m.longest_digit_run)||0,\n  has_dollar: !!m.has_dollar,\n  has_letters: !!m.has_letters,\n  total_otp_dropped: sd.otp_dropped\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -4704,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-f37ed49c8048",
+      "name": "Build Drop Telemetry"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO p12_sms_drops (received_at, sender, sender_is_shortcode, body_length, rule_fired, digit_token_count, longest_digit_run, has_dollar, has_letters) VALUES (COALESCE($1::timestamptz, now()), $2, $3, $4, $5, $6, $7, $8, $9);",
+        "options": {
+          "queryReplacement": "={{ $json.received_at }},{{ $json.sender }},{{ $json.sender_is_shortcode }},{{ $json.body_length }},{{ $json.rule_fired }},{{ $json.digit_token_count }},{{ $json.longest_digit_run }},{{ $json.has_dollar }},{{ $json.has_letters }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -4528,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-fbfdfe94a6fd",
+      "name": "Store Drop Telemetry",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "ok",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -4352,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-622b067ad4e1",
+      "name": "Respond 200 OTP"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "ok",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -4704,
+        160
+      ],
+      "id": "00000000-0000-4000-8000-a513e7eee49b",
+      "name": "Respond 200 Stored"
+    },
+    {
+      "parameters": {
+        "jsCode": "let src={};\ntry{ src=$('OTP + Noise Filter').item.json; }catch(e){ src={}; }\nconst m=src._meta||{body_length:0,digit_token_count:0,longest_digit_run:0,has_dollar:false,has_letters:false};\n// v1.9: emit VALUES as fields. No SQL string is built here — the Postgres node\n// carries a static parameterized query ($1..$9). AD-022 closure.\nreturn [{ json:{\n  received_at: src.received_at ? String(src.received_at) : null,\n  sender: String(src.sender||'unknown'),\n  sender_is_shortcode: !!src.sender_is_shortcode,\n  body_length: Number(m.body_length)||0,\n  rule_fired: 'error:store-sms',\n  digit_token_count: Number(m.digit_token_count)||0,\n  longest_digit_run: Number(m.longest_digit_run)||0,\n  has_dollar: !!m.has_dollar,\n  has_letters: !!m.has_letters\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -4704,
+        304
+      ],
+      "id": "00000000-0000-4000-8000-8707a39f6a10",
+      "name": "Log Error Meta"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH prior AS (SELECT count(*)::int AS prior_count FROM p12_sms_drops WHERE sender=$2 AND received_at=COALESCE($1::timestamptz, now()) AND rule_fired=$5), ins AS (INSERT INTO p12_sms_drops (received_at, sender, sender_is_shortcode, body_length, rule_fired, digit_token_count, longest_digit_run, has_dollar, has_letters) VALUES (COALESCE($1::timestamptz, now()), $2, $3, $4, $5, $6, $7, $8, $9) RETURNING 1) SELECT prior.prior_count FROM prior;",
+        "options": {
+          "queryReplacement": "={{ $json.received_at }},{{ $json.sender }},{{ $json.sender_is_shortcode }},{{ $json.body_length }},{{ $json.rule_fired }},{{ $json.digit_token_count }},{{ $json.longest_digit_run }},{{ $json.has_dollar }},{{ $json.has_letters }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -4528,
+        304
+      ],
+      "id": "00000000-0000-4000-8000-1fb566e8c574",
+      "name": "Store Error Meta",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "store-error",
+        "options": {
+          "responseCode": 503
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -4352,
+        304
+      ],
+      "id": "00000000-0000-4000-8000-f71de5ce9aab",
+      "name": "Respond 503 Error"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-bbe15bb4302e",
+              "leftValue": "={{ $json.prior_count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -4176,
+        304
+      ],
+      "id": "00000000-0000-4000-8000-c80373ef1527",
+      "name": "First Store Failure?"
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "=P12 SMS Intake: Store SMS INSERT failed.\nMessage from {{ $('Log Error Meta').item.json.sender }} received {{ $('Log Error Meta').item.json.received_at }} was NOT stored.\nObservation only: row rejected at storage; drops telemetry written; gateway retry cascade continues.\nFirst failure for this message (later retries suppressed).",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -4000,
+        304
+      ],
+      "id": "00000000-0000-4000-8000-5b1e4affeb2b",
+      "name": "Send Storage Failure Alert",
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "SMS Webhook": {
+      "main": [
+        [
+          {
+            "node": "Master Switch Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Master Switch Check": {
+      "main": [
+        [
+          {
+            "node": "Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Auth + Extract",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 503 Disabled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auth + Extract": {
+      "main": [
+        [
+          {
+            "node": "Wrong Event?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wrong Event?": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 Ignored",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Auth OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auth OK?": {
+      "main": [
+        [
+          {
+            "node": "OTP + Noise Filter",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OTP + Noise Filter": {
+      "main": [
+        [
+          {
+            "node": "Store SMS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store SMS": {
+      "main": [
+        [
+          {
+            "node": "Is OTP?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Error Meta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is OTP?": {
+      "main": [
+        [
+          {
+            "node": "Build Drop Telemetry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200 Stored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Drop Telemetry": {
+      "main": [
+        [
+          {
+            "node": "Store Drop Telemetry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Drop Telemetry": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 OTP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Error Meta": {
+      "main": [
+        [
+          {
+            "node": "Store Error Meta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Error Meta": {
+      "main": [
+        [
+          {
+            "node": "Respond 503 Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond 503 Error": {
+      "main": [
+        [
+          {
+            "node": "First Store Failure?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First Store Failure?": {
+      "main": [
+        [
+          {
+            "node": "Send Storage Failure Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

@@ -1,0 +1,573 @@
+{
+  "local_queue_egress_classes": [
+    {
+      "doc_id": 102,
+      "egress_class": "full",
+      "type": "bill"
+    },
+    {
+      "doc_id": 103,
+      "egress_class": "full",
+      "type": "tax"
+    },
+    {
+      "doc_id": 105,
+      "egress_class": "generic",
+      "type": "bill"
+    },
+    {
+      "doc_id": 106,
+      "egress_class": "full",
+      "type": "bill"
+    },
+    {
+      "doc_id": 107,
+      "egress_class": "generic",
+      "type": "bill"
+    },
+    {
+      "doc_id": 120,
+      "egress_class": "full",
+      "type": "bill"
+    }
+  ],
+  "classifier_cloud_matching_calls": [
+    {
+      "model": "gpt-5.4-nano",
+      "user_message": "DOCUMENT: Pest control service reminder\nSENDER CANDIDATES: Demo Pest Control Services\nKNOWN LIST:\nDemo County Tax Collector\nDemo Water Utility"
+    },
+    {
+      "model": "gpt-5.4-nano",
+      "user_message": "DOCUMENT: Order confirmation\nSENDER CANDIDATES: Demo Garden Supplies Co\nKNOWN LIST:\nDemo County Tax Collector\nDemo Water Utility\nDemo Mutual Insurance Company\nDemo Power and Light\nDemo Pest Control Services"
+    },
+    {
+      "model": "gpt-5.4-nano",
+      "user_message": "DOCUMENT: Library reminder\nSENDER CANDIDATES: Demo Library\nKNOWN LIST:\nDemo County Tax Collector\nDemo Water Utility\nDemo Mutual Insurance Company\nDemo Power and Light\nDemo Pest Control Services\nDemo Garden Supplies Co"
+    }
+  ],
+  "bridge_sheet_rows": [
+    [
+      "3",
+      105,
+      "bill",
+      "2027-02-01",
+      "40",
+      "",
+      "Sensitive document - see Paperless #105",
+      "processed",
+      "2026-12-04 21:05",
+      "2026-12-04 21:06"
+    ],
+    [
+      "4",
+      106,
+      "bill",
+      "2027-02-10",
+      "40",
+      "Demo Water Utility",
+      "Demo Water Utility - Final Bill acct xxxxxx7890",
+      "processed",
+      "2026-12-04 21:05",
+      "2026-12-04 21:06"
+    ],
+    [
+      "5",
+      107,
+      "bill",
+      "2027-02-20",
+      "55",
+      "",
+      "Sensitive document - see Paperless #107",
+      "processed",
+      "2026-12-04 21:05",
+      "2026-12-04 21:06"
+    ],
+    [
+      "7",
+      901,
+      "bill",
+      "2027-05-01",
+      "11",
+      "Demo Water Utility",
+      "Synthetic batch row 1",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "8",
+      900,
+      "bill",
+      "2027-05-01",
+      "10",
+      "Demo Water Utility",
+      "Synthetic batch row 0",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "9",
+      901,
+      "bill",
+      "2027-05-01",
+      "11",
+      "Demo Water Utility",
+      "Synthetic batch row 1",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "10",
+      902,
+      "bill",
+      "2027-05-01",
+      "12",
+      "Demo Water Utility",
+      "Synthetic batch row 2",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "11",
+      903,
+      "bill",
+      "2027-05-01",
+      "13",
+      "Demo Water Utility",
+      "Synthetic batch row 3",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "13",
+      905,
+      "bill",
+      "2027-05-01",
+      "15",
+      "Demo Water Utility",
+      "Synthetic batch row 5",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "14",
+      906,
+      "bill",
+      "2027-05-01",
+      "16",
+      "Demo Water Utility",
+      "Synthetic batch row 6",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "15",
+      907,
+      "bill",
+      "2027-05-01",
+      "17",
+      "Demo Water Utility",
+      "Synthetic batch row 7",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "16",
+      908,
+      "bill",
+      "2027-05-01",
+      "18",
+      "Demo Water Utility",
+      "Synthetic batch row 8",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "17",
+      909,
+      "bill",
+      "2027-05-01",
+      "19",
+      "Demo Water Utility",
+      "Synthetic batch row 9",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "18",
+      910,
+      "bill",
+      "2027-05-01",
+      "20",
+      "Demo Water Utility",
+      "Synthetic batch row 10",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "19",
+      911,
+      "bill",
+      "2027-05-01",
+      "21",
+      "Demo Water Utility",
+      "Synthetic batch row 11",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "20",
+      900,
+      "bill",
+      "2027-05-01",
+      "10",
+      "Demo Water Utility",
+      "Synthetic batch row 0",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "21",
+      960,
+      "legal",
+      "2027-09-01",
+      "",
+      "",
+      "Sensitive document - see Paperless #960",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "22",
+      961,
+      "legal",
+      "2027-09-01",
+      "",
+      "",
+      "Sensitive document - see Paperless #961",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "23",
+      962,
+      "legal",
+      "2027-09-01",
+      "",
+      "",
+      "Sensitive document - see Paperless #962",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "24",
+      963,
+      "legal",
+      "2027-09-01",
+      "",
+      "Demo Court Clerk",
+      "Synthetic hearing notice 963 for account xxxxxx3210",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:06"
+    ],
+    [
+      "25",
+      950,
+      "tax",
+      "2027-06-01",
+      "99",
+      "Demo County Tax Collector",
+      "Synthetic tax notice R",
+      "processed",
+      "2026-12-04 21:06",
+      "2026-12-04 21:07",
+      false,
+      1,
+      "Synthetic tax notice R",
+      "tax",
+      "Demo County Tax Collector"
+    ],
+    [
+      "26",
+      950,
+      "legal",
+      "2027-06-15",
+      "",
+      "Demo County Tax Collector",
+      "Synthetic court deadline L",
+      "push_abandoned",
+      "2026-12-04 21:07",
+      "2026-12-04 21:08",
+      true,
+      6,
+      "Synthetic court deadline L",
+      "legal",
+      "Demo County Tax Collector"
+    ],
+    [
+      "27",
+      950,
+      "bill",
+      "2027-07-01",
+      "12",
+      "Demo County Tax Collector",
+      "Synthetic bill W",
+      "processed",
+      "2026-12-04 21:08",
+      "2026-12-04 21:08",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    [
+      "28",
+      950,
+      "bill",
+      "2027-08-01",
+      "5",
+      "Demo County Tax Collector",
+      "Synthetic bill after the bad row",
+      "processed",
+      "2026-12-04 21:08",
+      "2026-12-04 21:08",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ]
+  ],
+  "google_tasks": [
+    {
+      "title": "BILL: Demo Water Utility - Water Bill — $84.2",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-01-15. Bridge event 1, doc 102.",
+      "due": "2027-01-15T12:00:00.000Z",
+      "status": "completed"
+    },
+    {
+      "title": "TAX: Demo County - Property Tax Installment — $1234.56",
+      "notes": "From physical mail. Correspondent: Demo County Tax Collector. Due: 2027-04-10. Bridge event 2, doc 103.",
+      "due": "2027-04-10T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Sensitive document - see Paperless #105 — $40",
+      "notes": "From physical mail. Correspondent: . Due: 2027-02-01. Bridge event 3, doc 105.",
+      "due": "2027-02-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Demo Water Utility - Final Bill acct xxxxxx7890 — $40",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-02-10. Bridge event 4, doc 106.",
+      "due": "2027-02-10T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Sensitive document - see Paperless #107 — $55",
+      "notes": "From physical mail. Correspondent: . Due: 2027-02-20. Bridge event 5, doc 107.",
+      "due": "2027-02-20T12:00:00.000Z",
+      "status": "completed"
+    },
+    {
+      "title": "BILL: Synthetic batch row 0 — $10",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-05-01. Bridge event 6, doc 900.",
+      "due": "2027-05-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Synthetic batch row 1 — $11",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-05-01. Bridge event 7, doc 901.",
+      "due": "2027-05-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Synthetic batch row 0 — $10",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-05-01. Bridge event 8, doc 900.",
+      "due": "2027-05-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Synthetic batch row 1 — $11",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-05-01. Bridge event 9, doc 901.",
+      "due": "2027-05-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Synthetic batch row 2 — $12",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-05-01. Bridge event 10, doc 902.",
+      "due": "2027-05-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Synthetic batch row 3 — $13",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-05-01. Bridge event 11, doc 903.",
+      "due": "2027-05-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Synthetic batch row 4 — $14",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-05-01. Bridge event 12, doc 904.",
+      "due": "2027-05-01T12:00:00.000Z",
+      "status": "completed"
+    },
+    {
+      "title": "BILL: Synthetic batch row 5 — $15",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-05-01. Bridge event 13, doc 905.",
+      "due": "2027-05-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Synthetic batch row 6 — $16",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-05-01. Bridge event 14, doc 906.",
+      "due": "2027-05-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Synthetic batch row 7 — $17",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-05-01. Bridge event 15, doc 907.",
+      "due": "2027-05-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Synthetic batch row 8 — $18",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-05-01. Bridge event 16, doc 908.",
+      "due": "2027-05-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Synthetic batch row 9 — $19",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-05-01. Bridge event 17, doc 909.",
+      "due": "2027-05-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Synthetic batch row 10 — $20",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-05-01. Bridge event 18, doc 910.",
+      "due": "2027-05-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Synthetic batch row 11 — $21",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-05-01. Bridge event 19, doc 911.",
+      "due": "2027-05-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Synthetic batch row 0 — $10",
+      "notes": "From physical mail. Correspondent: Demo Water Utility. Due: 2027-05-01. Bridge event 20, doc 900.",
+      "due": "2027-05-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "LEGAL: Sensitive document - see Paperless #960",
+      "notes": "From physical mail. Correspondent: . Due: 2027-09-01. Bridge event 21, doc 960.",
+      "due": "2027-09-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "LEGAL: Sensitive document - see Paperless #961",
+      "notes": "From physical mail. Correspondent: . Due: 2027-09-01. Bridge event 22, doc 961.",
+      "due": "2027-09-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "LEGAL: Sensitive document - see Paperless #962",
+      "notes": "From physical mail. Correspondent: . Due: 2027-09-01. Bridge event 23, doc 962.",
+      "due": "2027-09-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "LEGAL: Synthetic hearing notice 963 for account xxxxxx3210",
+      "notes": "From physical mail. Correspondent: Demo Court Clerk. Due: 2027-09-01. Bridge event 24, doc 963.",
+      "due": "2027-09-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "TAX: Synthetic tax notice R — $99",
+      "notes": "From physical mail. Correspondent: Demo County Tax Collector. Due: 2027-06-01. Bridge event 25, doc 950.",
+      "due": "2027-06-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "LEGAL: Synthetic court deadline L",
+      "notes": "From physical mail. Correspondent: Demo County Tax Collector. Due: 2027-06-15. Bridge event 26, doc 950.",
+      "due": "2027-06-15T12:00:00.000Z",
+      "status": "completed"
+    },
+    {
+      "title": "BILL: Synthetic bill W — $12",
+      "notes": "From physical mail. Correspondent: Demo County Tax Collector. Due: 2027-07-01. Bridge event 27, doc 950.",
+      "due": "2027-07-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Synthetic bill W — $12",
+      "notes": "From physical mail. Correspondent: Demo County Tax Collector. Due: 2027-07-01. Bridge event 27, doc 950.",
+      "due": "2027-07-01T12:00:00.000Z",
+      "status": "needsAction"
+    },
+    {
+      "title": "BILL: Synthetic bill after the bad row — $5",
+      "notes": "From physical mail. Correspondent: Demo County Tax Collector. Due: 2027-08-01. Bridge event 28, doc 950.",
+      "due": "2027-08-01T12:00:00.000Z",
+      "status": "needsAction"
+    }
+  ],
+  "telegram_pushes": [
+    "📬 <b>Physical mail obligation</b>\n<b>TAX</b>: Demo County - Property Tax Installment\nDue: <b>2027-04-10</b> — <b>$1234.56</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Sensitive document - see Paperless #960\nDue: <b>2027-09-01</b>\nFrom: \n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Sensitive document - see Paperless #961\nDue: <b>2027-09-01</b>\nFrom: \n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Sensitive document - see Paperless #962\nDue: <b>2027-09-01</b>\nFrom: \n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic hearing notice 963 for account xxxxxx3210\nDue: <b>2027-09-01</b>\nFrom: Demo Court Clerk\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "📬 <b>Physical mail obligation</b>\n<b>TAX</b>: Synthetic tax notice R\nDue: <b>2027-06-01</b> — <b>$99</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "📬 <b>Physical mail obligation</b>\n<b>TAX</b>: Synthetic tax notice R\nDue: <b>2027-06-01</b> — <b>$99</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "📬 <b>Physical mail obligation</b>\n<b>TAX</b>: Synthetic tax notice R\nDue: <b>2027-06-01</b> — <b>$99</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>TAX</b>: Synthetic tax notice R\nDue: <b>2027-06-01</b> — <b>$99</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "🔁 <i>retry</i> 📬 <b>Physical mail obligation</b>\n<b>LEGAL</b>: Synthetic court deadline L\nDue: <b>2027-06-15</b>\nFrom: Demo County Tax Collector\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>",
+    "⚠️ <b>DSC egress record failure</b>\n<b>Doc:</b> #121\n<b>Node:</b> Record Doc Egress Class\n<b>Error:</b> Failed query: INSERT INTO $1:name.$2:name($4:name) VALUES($4:csv) ON CONFLICT ($3:name) DO UPDATE  SET $5:name = $6, $7:name = $8 RETURNING *\nThe letter was still processed. Fail-closed: no full egress until fixed.\n\n<em>This message was sent automatically with </em><a href=\"https://n8n.io/?utm_source=n8n-internal&utm_medium=powered_by&utm_campaign=n8n-nodes-base.telegram_1049fa9545041c8b448da8bbb24368aedc39f269e7fdfddc5e75124d94c89765\" target=\"_blank\">n8n</a>"
+  ],
+  "hosts_seen_by_mocks_all_demos": {
+    "api.telegram.org": 29,
+    "paperless": 151,
+    "ollama": 23,
+    "api.openai.com": 3,
+    "oauth2.googleapis.com": 44,
+    "sheets.googleapis.com": 134,
+    "www.googleapis.com": 109
+  }
+}

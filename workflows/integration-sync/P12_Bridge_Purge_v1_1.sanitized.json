@@ -1,0 +1,177 @@
+{
+  "id": "pf86f959bb0709d7",
+  "name": "P12 – Bridge Purge v1.1 (also sees deleted tasks, so a deleted task no longer pins its row forever) [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "55 3 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-fe3b72a94b47",
+      "name": "Daily 03:55"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        208,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-f93917c00c82",
+      "name": "Read Bridge Sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "task": "<OPAQUE_ID>",
+        "returnAll": true,
+        "additionalFields": {
+          "showCompleted": true,
+          "showHidden": true,
+          "showDeleted": true
+        }
+      },
+      "type": "n8n-nodes-base.googleTasks",
+      "typeVersion": 1,
+      "position": [
+        400,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-9a277f63aa0f",
+      "name": "Get All Tasks",
+      "credentials": {
+        "googleTasksOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "googleTasksOAuth2Api (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows=$('Read Bridge Sheet').all().map(i=>i.json);\nconst tasks=$input.all().map(i=>i.json);\nconst out=[];\nfor(const r of rows){\n  if(String(r.status).trim()!=='processed') continue;\n  const marker='Bridge event '+r.event_id+',';\n  const t=tasks.find(t=>String(t.notes||'').includes(marker));\n  if(t && t.status==='completed'){\n    out.push({ json:{ event_id: r.event_id, row_number: r.row_number, doc_title: r.doc_title } });\n  }\n}\nout.sort((a,b)=>b.json.row_number-a.json.row_number);\nconsole.log('[P12 Bridge Purge] resolved rows to purge:', out.length);\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-4d1a5b071f60",
+      "name": "Find Resolved"
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "startIndex": "={{ $json.row_number }}"
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        800,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-4397eec3838f",
+      "name": "Delete Row",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 03:55": {
+      "main": [
+        [
+          {
+            "node": "Read Bridge Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Bridge Sheet": {
+      "main": [
+        [
+          {
+            "node": "Get All Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All Tasks": {
+      "main": [
+        [
+          {
+            "node": "Find Resolved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Resolved": {
+      "main": [
+        [
+          {
+            "node": "Delete Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

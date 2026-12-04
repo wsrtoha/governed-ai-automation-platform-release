@@ -1,0 +1,236 @@
+{
+  "id": "pf6ea1197ccc5f7f",
+  "name": "P12 – SMS Channel Watchdog v1.6 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0 8-22/2 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1312,
+        240
+      ],
+      "id": "00000000-0000-4000-8000-a324e5c1f5dc",
+      "name": "Every 2h (08-22 PT)"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -1120,
+        240
+      ],
+      "id": "00000000-0000-4000-8000-408507e6730e",
+      "name": "Read Beacon",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// v1.1 — TEXT rewrite + recovery notice. Thresholds, cadence and anti-spam UNCHANGED:\n// the detector fired 16 times across the Jul31-Aug3 outage and was correct every time.\n// What failed was the last inch — Operator read the alerts and did not understand that\n// \"LOCAL STACK not verified\" meant \"the machine is off, press its power button\".\n//\n// DECLARED TENSION: 12.08 asked for \"DELL SERVER DOWN\" + \"everything is stopped\".\n// 12.07/12.01 canonized that an alert states the OBSERVATION, never an unobservable cause —\n// from the cloud, a dead Dell and a Dell that merely lost its internet are INDISTINGUISHABLE,\n// and their blast radius differs (if it is only cut off, local SMS processing continues).\n// Synthesis: name the MACHINE in the title (12.08 is right that \"SMS Watchdog\" reads as a\n// subsystem detail), give duration/action plainly, but keep the cause conditional. The action\n// is identical either way, so honesty costs nothing.\nconst nowPT=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Los_Angeles'}));\nconst h=nowPT.getHours();\nconst sd=$getWorkflowStaticData('global');\nconst now=Date.now();\nconst TWO_H=4*60*60*1000;   // anti-spam window; at a 2h cadence 2h would let every run fire\nconst r=$json||{};\nconst hasRow = r.row_key==='beacon' && r.beacon_written_at;\nconst alerts=[];\nfunction esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }\nfunction ageMin(iso){ const t=Date.parse(iso); return isNaN(t)?null:Math.round((now-t)/60000); }\nfunction canFire(key){ const last=sd['wd_'+key]||0; return (now-last)>TWO_H; }\n// Collect the keys this run WOULD suppress; they are committed only after a confirmed send.\nconst pendingMarks=[];\nfunction mark(key){ pendingMarks.push(key); }\n\n// Operator thinks in PT and in days/hours. An ISO-UTC stamp communicated nothing at a glance.\nfunction dur(mins){\n  if(mins===null||isNaN(mins)) return 'an unknown time';\n  const d=Math.floor(mins/1440), hh=Math.floor((mins%1440)/60), mm=mins%60;\n  if(d>0) return d+' day'+(d>1?'s':'')+(hh>0?' '+hh+' hour'+(hh>1?'s':''):'');\n  if(hh>0) return hh+' hour'+(hh>1?'s':'')+(mm>0?' '+mm+' min':'');\n  return mm+' min';\n}\nfunction whenPT(iso){\n  const t=Date.parse(iso); if(isNaN(t)) return 'unknown';\n  return new Date(t).toLocaleString('en-US',{timeZone:'America/Los_Angeles',\n    month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) + ' PT';\n}\n\nconst bw=hasRow?r.beacon_written_at:null;\nconst bwAge=hasRow?ageMin(bw):null;\n// v1.5, after a FALSE ALARM on 2026-08-20 08:03 that read \"Beacon last written never\" and\n// \"No signal for an unknown time\", followed by a \"recovery\" two hours later.\n//\n// THE DEDUCTION THAT SETTLES IT: the beacon row lives in GOOGLE SHEETS, not on the Dell. If the\n// Dell dies the row stays put with a STALE timestamp — it cannot become absent. So an absent row\n// means THE READ FAILED, not that the machine is down. `Read Beacon` carries alwaysOutputData\n// with continueRegularOutput and no retry, so a transient Sheets 503 hands this code an empty\n// item and it announced a dead server. Same class as Log Size Monitor reporting health while\n// blind, inverted: there a failed read looked like good news, here like catastrophe.\n//\n// Retries are now on the node. This branch handles the case where they are all exhausted.\nconst readFailed = !hasRow;\nconst stackBad = (!readFailed) && (bwAge===null || bwAge>125);\n\n// RECOVERY EDGE. Operator should learn about both edges without going to look. Set when the\n// stack alert fires, cleared and announced when the beacon comes back.\nif(!stackBad && sd.wd_stack_down_since){\n  const downMin=Math.round((now-sd.wd_stack_down_since)/60000);\n  alerts.push('\\u2705 <b>Dell is back online</b>\\nIt was silent for '+dur(downMin)+'. Beacon is reporting again as of '+esc(whenPT(bw))+'.\\nCheck that anything queued while it was down has caught up.');\n  delete sd.wd_stack_down_since;\n  delete sd['wd_stack'];\n}\n\nif(h>=22||h<8){ return { json:{ alerts, alert_count: alerts.length, quiet:true, pending_marks: pendingMarks } }; }\n\n// A failed read is its own condition and gets its own message. Calling it a dead server sends\n// Operator to the laptop for a Google outage; staying silent hides that the watchdog is blind.\nif(readFailed){\n  if(canFire('readfail')){ mark('readfail');\n    alerts.push('\\u26a0\\ufe0f <b>WATCHDOG CANNOT READ THE BEACON</b>\\n'\n      +'The beacon row came back empty after 3 attempts. This is NOT a report that the Dell is '\n      +'down \\u2014 the beacon row lives in Google Sheets, so a dead Dell would leave a STALE row, '\n      +'not an absent one. An absent row means the READ failed.\\n\\n'\n      +'<b>Most likely:</b> a transient Google Sheets outage. It usually clears itself.\\n\\n'\n      +'<b>DO THIS:</b> nothing yet. If this repeats for more than an hour, the Bridge Events '\n      +'sheet or the Sheets credential needs checking \\u2014 and note that while this persists the '\n      +'watchdog is BLIND to a real Dell outage.'); }\n  return { json:{ alerts, alert_count: alerts.length, read_failed:true, pending_marks: pendingMarks } };\n}\n\nif(stackBad){\n  if(!sd.wd_stack_down_since){ sd.wd_stack_down_since = bw ? (Date.parse(bw)||now) : now; }\n  if(canFire('stack')){ mark('stack');\n    const days=bwAge===null?0:Math.floor(bwAge/1440);\n    const esc_prefix = days>=1 ? '\\u26a0\\ufe0f <b>DAY '+(days+1)+'</b> \\u2014 ' : '';\n    alerts.push(esc_prefix+'\\ud83d\\udd34 <b>DELL SERVER NOT RESPONDING</b>\\n'\n      +'No signal from the Dell for '+dur(bwAge)+(bw?' (since '+esc(whenPT(bw))+')':'')+'.\\n\\n'\n      +'It is either switched off or crashed, or it has lost its internet \\u2014 that cannot be told apart from here. '\n      +'If it crashed, then mail classification, SMS, obligation extraction and the nightly backups are ALL stopped.\\n\\n'\n      +'<b>DO THIS:</b> look at the laptop. If it looks off, press its power button. '\n      +'It will NOT restart itself after a crash \\u2014 the BIOS wake alarm does not fire post-crash (verified 3 mornings running, Jul 31 \\u2013 Aug 3).\\n\\n'\n      +'<i>Beacon last written '+esc(bw||'never')+'. Local watchdog.ps1 self-recovers within ~6 min, so it did not self-recover.</i>'); }\n} else {\n  const lp=r.last_ping_at, lc=r.last_canary_at;\n  const lpAge=ageMin(lp), lcAge=ageMin(lc);\n  if(lpAge===null || lpAge>125){\n    if(canFire('ingest')){ mark('ingest');\n      alerts.push('\\ud83d\\udfe0 <b>PHONE NOT REACHING THE DELL</b>\\n'\n        +'No ping from the phone for '+dur(lpAge)+(lp?' (since '+esc(whenPT(lp))+')':'')+'. The Dell itself is fine (beacon '+dur(bwAge)+' old).\\n\\n'\n        +'Incoming SMS may not be arriving. Likely the SMS Gateway app was closed, Tailscale dropped on the phone, or the webhook deregistered.\\n\\n'\n        +'<b>DO THIS:</b> open the SMS Gateway app on the phone and check the server is ON.'); }\n  }\n  // The canary is injected at 08:00 PT and its arrival only reaches the cloud on the NEXT\n  // beacon write (09:00). So at 08:00 the watchdog is reading a beacon written BEFORE the\n  // injection and CANNOT see that day's canary - the check is guaranteed to be wrong in that\n  // hour. Invisible while the 26h threshold covered a normal daily cycle with margin; it\n  // surfaced after the Jul 31 - Aug 3 outage, when the first morning run was already over\n  // threshold and fired a yellow alert about a channel that was in fact healthy.\n  // Cost of skipping: a genuinely broken injection is reported at 09:00 instead of 08:00.\n  // One hour, against a false alert every single morning after any gap.\n  if(h!==8 && (lcAge===null || lcAge>26*60)){\n    if(canFire('canary')){ mark('canary');\n      alerts.push('\\ud83d\\udfe1 <b>SMS DELIVERY PATH UNVERIFIED</b>\\n'\n        +'The daily test message has not arrived for '+dur(lcAge)+(lc?' (last '+esc(whenPT(lc))+')':'')+'.\\n\\n'\n        +'Real texts may still be arriving \\u2014 this only means the end-to-end path has not been proven since then. '\n        +'The test is injected at 08:00 PT from the Dell.\\n\\n'\n        +'<b>DO THIS:</b> nothing yet if texts are coming through. If they are not, check the phone app first.'); }\n  }\n}\nreturn { json:{ alerts, alert_count: alerts.length, pending_marks: pendingMarks } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -928,
+        240
+      ],
+      "id": "00000000-0000-4000-8000-dcb9d3a0b115",
+      "name": "Evaluate Thresholds"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-0b3010dcbbb6",
+              "leftValue": "={{ $json.alert_count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -736,
+        240
+      ],
+      "id": "00000000-0000-4000-8000-bf71462defed",
+      "name": "Any Alerts?"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return { json:{ text: $json.alerts.join('\\n\\n') } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -544,
+        144
+      ],
+      "id": "00000000-0000-4000-8000-7fc2068b1fbd",
+      "name": "Join Alerts"
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -352,
+        144
+      ],
+      "id": "00000000-0000-4000-8000-724e8857a7ee",
+      "name": "Telegram Alert",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Anti-spam marks are committed HERE, after Telegram confirmed delivery — never in Evaluate\n// Thresholds, which runs before the send. A send that fails all three retries must NOT burn the\n// suppression window: the next run has to be free to alert again on a Dell that is still down.\n// Mark-before-do, same rule as Bridge Reader's push/mark ordering.\nconst sd = $getWorkflowStaticData('global');\nconst now = Date.now();\nlet keys = [];\ntry { keys = $('Evaluate Thresholds').first().json.pending_marks || []; } catch(e) {}\nkeys.forEach(function(k){ sd['wd_'+k] = now; });\nconsole.log('[watchdog] suppression committed after confirmed send: ' + JSON.stringify(keys));\nreturn [{ json: { committed: keys, at: new Date(now).toISOString() } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -152,
+        144
+      ],
+      "id": "00000000-0000-4000-8000-4b8117d19e9d",
+      "name": "Commit Suppression"
+    }
+  ],
+  "connections": {
+    "Every 2h (08-22 PT)": {
+      "main": [
+        [
+          {
+            "node": "Read Beacon",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Beacon": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Thresholds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Thresholds": {
+      "main": [
+        [
+          {
+            "node": "Any Alerts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Alerts?": {
+      "main": [
+        [
+          {
+            "node": "Join Alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Join Alerts": {
+      "main": [
+        [
+          {
+            "node": "Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Alert": {
+      "main": [
+        [
+          {
+            "node": "Commit Suppression",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

@@ -1,0 +1,40 @@
+%% Paper-mail pipeline (Demo D). Legend: solid green = production workflow logic executed in Demo D;
+%% blue = mocked in Demo D; grey dashed = architecture component not exercised in Demo D.
+flowchart LR
+  SC[Scanner]:::notex --> OCR[Paperless-ngx ingestion and OCR]:::notex
+  OCR --> PL[(Paperless-ngx API: documents, tags, correspondents)]:::mock
+  subgraph LOCAL["Self-hosted stack (local n8n, Docker)"]
+    MS{Master switch}:::real
+    DSC[Document Sensitivity Classifier]:::real
+    KW{Keyword short-circuit: sensitive classes locked}:::real
+    OL[(Ollama, Qwen 2.5 7B: full OCR text)]:::mock
+    FS[Fail-safes: model down or bad output -> review or sensitive, never routine]:::real
+    EC{Egress class: full only for confident FINANCIAL or ROUTINE without keyword hit; else generic}:::real
+    CM[Local correspondent matching: alias, exact, fuzzy, containment]:::real
+    OG{Obligation gate: type, due date, requires action, sender rules}:::real
+    Q[(PostgreSQL bridge queue with egress class, per-document egress table, autoname audit)]:::real
+    BS[Bridge Sender: allowlist by egress class, fail closed, 7+ digit mask, bounded batches, mark sent]:::real
+  end
+  MS --> DSC
+  PL --> DSC
+  DSC --> KW --> OL --> FS --> EC --> CM
+  CM -- "full only: no local match, no correspondent yet" --> NANO[(Cloud matcher gpt-5.4-nano: description, sender candidates, known list without sensitive-only correspondents)]:::mock
+  CM --> OG
+  NANO --> OG
+  DSC -->|tag, title, correspondent, CSRF-protected| PL
+  OG -- actionable --> Q
+  Q --> BS
+  BS -->|full: type, due date, amount, sender, masked title; otherwise: type, due date, amount, generic title| SH[(Cloud Bridge sheet)]:::mock
+  subgraph CLOUD["Managed cloud n8n"]
+    RD[Bridge Reader: one task per row, push retry capped at 6]:::real
+    PG[Bridge Purge: delete rows whose task is completed]:::real
+  end
+  SH --> RD
+  RD -->|task| GT[(Google Tasks)]:::mock
+  RD -->|legal, tax| TG[(Telegram push)]:::mock
+  RD -.->|push abandoned| ER[(_ErrorReports)]:::mock
+  GT --> PG
+  PG -->|delete processed row| SH
+  classDef real fill:#e8f5e9,stroke:#2e7d32,color:#1b1b1b
+  classDef mock fill:#e3f2fd,stroke:#1565c0,color:#1b1b1b
+  classDef notex fill:#f5f5f5,stroke:#9e9e9e,stroke-dasharray:4 3,color:#555

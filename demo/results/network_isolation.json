@@ -1,0 +1,40 @@
+{
+  "enforced": true,
+  "method": "private network namespace (unshare --net), loopback only; private /etc/hosts via bind mount",
+  "interfaces": [
+    "lo"
+  ],
+  "negative_probes": {
+    "dns example.com": {
+      "reached": false,
+      "error": "EAI_AGAIN"
+    },
+    "tcp 1.1.1.1:443 (no proxy)": {
+      "reached": false,
+      "error": "ENETUNREACH"
+    },
+    "tcp 8.8.8.8:53 (no proxy)": {
+      "reached": false,
+      "error": "ENETUNREACH"
+    },
+    "https://example.com (agent:false, no proxy)": {
+      "reached": false,
+      "error": "EAI_AGAIN"
+    },
+    "original outbound proxy (host:port only)": {
+      "reached": false,
+      "error": "ECONNREFUSED"
+    }
+  },
+  "positive_controls": {
+    "api.telegram.org resolves to loopback": {
+      "reached": true,
+      "address": "127.0.0.1"
+    },
+    "mock answers on api.telegram.org": {
+      "reached": true,
+      "status": 200
+    }
+  },
+  "pass": true
+}

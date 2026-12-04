@@ -1,0 +1,16 @@
+{
+  "checked_requests": 493,
+  "by_host": {
+    "api.telegram.org": 29,
+    "paperless": 151,
+    "ollama": 23,
+    "api.openai.com": 3,
+    "oauth2.googleapis.com": 44,
+    "sheets.googleapis.com": 134,
+    "www.googleapis.com": 109
+  },
+  "unexpected_hosts": [],
+  "network_isolation_enforced": true,
+  "network_isolation_pass": true,
+  "pass": true
+}

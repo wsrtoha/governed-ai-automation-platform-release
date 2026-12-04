@@ -1,0 +1,513 @@
+{
+  "id": "pf9cd526f558b8d0",
+  "name": "P12 – Local Error Reporter v1.4 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1232,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-7ddb2df006e4",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT error_reporter_enabled FROM p12_nano_config WHERE id=1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -1056,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-f3b8aef7a4b8",
+      "name": "Off-Ramp Check",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-d87b7c5be1e9",
+              "leftValue": "={{ $json.error_reporter_enabled === false }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -880,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-47c02b159c23",
+      "name": "Reporter Enabled?"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const e=$('Error Trigger').item.json;\nconst wf=e.workflow||{};\n// v1.2: no SQL built here. Read Report State is parameterized ($1).\nreturn { json:{ _wf_name: String(wf.name||'unknown workflow') } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -704,
+        96
+      ],
+      "id": "00000000-0000-4000-8000-367b44b484db",
+      "name": "Build State Read"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT workflow_name, last_report_at, suppressed_count, (last_report_at < now() - interval '15 minutes') AS window_open FROM p12_error_report_state WHERE workflow_name=$1;",
+        "options": {
+          "queryReplacement": "={{ $json._wf_name }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -528,
+        96
+      ],
+      "id": "00000000-0000-4000-8000-2604216cdf7f",
+      "name": "Read Report State",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const state=$json||{};\nconst wfName=$('Build State Read').itemMatching($itemIndex).json._wf_name;\nconst noRow=!state.workflow_name;\nconst windowOpen=noRow || state.window_open===true;\nconst suppressed=parseInt(state.suppressed_count||0);\nreturn { json:{ _wf_name: wfName, _send: windowOpen, _suppressed_prior: suppressed } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -352,
+        96
+      ],
+      "id": "00000000-0000-4000-8000-c98a1298bc73",
+      "name": "Decide Send or Suppress"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-969ae62e56e7",
+              "leftValue": "={{ $('Build Error Record').itemMatching($itemIndex).json._send }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -176,
+        96
+      ],
+      "id": "00000000-0000-4000-8000-1d26527611cb",
+      "name": "Send Window Open?"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const r=$('Build Error Record').itemMatching($itemIndex).json;\nconst escH=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');\nconst supp=parseInt(r._suppressed_prior||0);\nconst suppLine=supp>0?('\\n<b>Suppressed since last report:</b> '+supp+' error(s) from this workflow'):'';\nconst text='\\u26a0\\ufe0f <b>Local n8n error</b>\\n<b>Workflow:</b> '+escH(r.p_wf)\n  +'\\n<b>Node:</b> '+escH(r.p_node)+'\\n<b>Error:</b> '+escH(r.p_msg)+suppLine\n  +'\\n<b>Time:</b> '+new Date().toISOString();\nreturn { json:{ text } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-079a85d953d6",
+      "name": "Build Error Message"
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        176,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-2b21a60328b2",
+      "name": "Telegram Alert",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO p12_error_report_state (workflow_name, last_report_at, suppressed_count) VALUES ($1, now(), 0) ON CONFLICT (workflow_name) DO UPDATE SET last_report_at=now(), suppressed_count=0;",
+        "options": {
+          "queryReplacement": "={{ $('Decide Send or Suppress').itemMatching($itemIndex).json._wf_name }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        352,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-888d4267a60e",
+      "name": "Mark Reported",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const r=$('Build Error Record').itemMatching($itemIndex).json;\nreturn { json:{ _wf_name: r.p_wf } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-48eba088e688",
+      "name": "Build Suppress Increment"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE p12_error_report_state SET suppressed_count=suppressed_count+1 WHERE workflow_name=$1;",
+        "options": {
+          "queryReplacement": "={{ $json._wf_name }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        176,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-86102cd4e997",
+      "name": "Increment Suppressed",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const e=$('Error Trigger').item.json;\nconst d=$('Decide Send or Suppress').itemMatching($itemIndex).json;\nconst ex=e.execution||{};\nconst err=(ex.error)||{};\n// Lesson #44: errorTrigger omits err.node.name for Code-node exceptions.\nreturn { json:{\n  p_wf: String(d._wf_name||'unknown workflow'),\n  p_node: String((err.node&&err.node.name)||'unknown node'),\n  p_msg: String(err.message||'no message').slice(0,300),\n  _send: d._send === true,\n  _suppressed_prior: d._suppressed_prior\n} };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -352,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-3d80b9dc80b6",
+      "name": "Build Error Record"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO p12_error_reports (workflow_name, node_name, error_message, occurred_at, disposition) VALUES ($1, $2, $3, now(), 'pending') RETURNING report_id;",
+        "options": {
+          "queryReplacement": "={{ $json.p_wf }},{{ $json.p_node }},{{ $json.p_msg }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -176,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-f7fe2f79c971",
+      "name": "Write Durable Error",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE p12_error_reports SET disposition='alerted', disposition_at=now() WHERE report_id=$1;",
+        "options": {
+          "queryReplacement": "={{ $('Write Durable Error').itemMatching($itemIndex).json.report_id }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        528,
+        0
+      ],
+      "id": "00000000-0000-4000-8000-0f045b86b80d",
+      "name": "Mark Report Delivered",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE p12_error_reports SET disposition='suppressed', disposition_at=now() WHERE report_id=$1;",
+        "options": {
+          "queryReplacement": "={{ $('Write Durable Error').itemMatching($itemIndex).json.report_id }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        352,
+        384
+      ],
+      "id": "00000000-0000-4000-8000-bdf68fdd992d",
+      "name": "Mark Report Suppressed",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Off-Ramp Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Off-Ramp Check": {
+      "main": [
+        [
+          {
+            "node": "Reporter Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reporter Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Build State Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build State Read": {
+      "main": [
+        [
+          {
+            "node": "Read Report State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Report State": {
+      "main": [
+        [
+          {
+            "node": "Decide Send or Suppress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide Send or Suppress": {
+      "main": [
+        [
+          {
+            "node": "Build Error Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Window Open?": {
+      "main": [
+        [
+          {
+            "node": "Build Error Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Suppress Increment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Error Message": {
+      "main": [
+        [
+          {
+            "node": "Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Alert": {
+      "main": [
+        [
+          {
+            "node": "Mark Reported",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Suppress Increment": {
+      "main": [
+        [
+          {
+            "node": "Increment Suppressed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Error Record": {
+      "main": [
+        [
+          {
+            "node": "Write Durable Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Durable Error": {
+      "main": [
+        [
+          {
+            "node": "Send Window Open?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Reported": {
+      "main": [
+        [
+          {
+            "node": "Mark Report Delivered",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Increment Suppressed": {
+      "main": [
+        [
+          {
+            "node": "Mark Report Suppressed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

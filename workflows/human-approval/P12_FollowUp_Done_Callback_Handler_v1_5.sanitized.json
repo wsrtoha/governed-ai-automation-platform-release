@@ -1,0 +1,537 @@
+{
+  "id": "pf3a57ab8e0c6b0a",
+  "name": "P12 – FollowUp Done Callback Handler v1.5 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\"update_id\": 1, \"callback_query\": {\"id\": \"cbid\", \"from\": {\"id\": 100000001, \"is_bot\": false, \"first_name\": \"Operator\"}, \"message\": {\"message_id\": 1234, \"chat\": {\"id\": 100000001, \"type\": \"private\"}, \"text\": \"⏰ Due in 24h ...\"}, \"data\": \"done_example-message-id\"}}"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -544,
+        16
+      ],
+      "id": "00000000-0000-4000-8000-14cce6c78fd8",
+      "name": "Callback Dispatch Trigger"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "uid-check",
+              "leftValue": "={{ $json.callback_query.from.id }}",
+              "rightValue": 100000001,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -352,
+        16
+      ],
+      "id": "00000000-0000-4000-8000-4cb9536e66e7",
+      "name": "Is Operator?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const cb=$input.first().json.callback_query;\nconst data=String(cb && cb.data || '');\nif(!data.startsWith('done_')){ throw new Error('Not a done_ callback: '+data); }\nconst mid=data.slice('done_'.length);\nreturn [{ json:{\n  mid: mid,\n  tg_message_id: cb.message.message_id,\n  chat_id: cb.message.chat.id,\n  callback_query_id: cb.id,\n  actor_telegram_id: cb.from.id,\n  original_message_text: cb.message.text || '',\n  done_at: new Date().toISOString()\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "name": "Parse Done Callback",
+      "id": "00000000-0000-4000-8000-7e1909f905e8",
+      "position": [
+        -144,
+        -64
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 100000001,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "MessageId": "={{ $('Parse Done Callback').first().json.mid }}",
+            "Done?": "Yes",
+            "Done At": "={{ $('Parse Done Callback').first().json.done_at }}",
+            "ReminderSent?": "final"
+          },
+          "matchingColumns": [
+            "MessageId"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        64,
+        -64
+      ],
+      "id": "00000000-0000-4000-8000-62c2d15522da",
+      "name": "Mark MAQ Done",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "editMessageText",
+        "chatId": "={{ $('Parse Done Callback').first().json.chat_id }}",
+        "messageId": "={{ $('Parse Done Callback').first().json.tg_message_id }}",
+        "text": "={{ $('Parse Done Callback').first().json.original_message_text + '\\n\\n✅ Done' }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        256,
+        -64
+      ],
+      "id": "00000000-0000-4000-8000-6c5a8628c19a",
+      "name": "Edit Telegram Message",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "answerQuery"
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        464,
+        -64
+      ],
+      "id": "00000000-0000-4000-8000-3f3c3a9821d3",
+      "name": "Answer Callback Query",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.auditBody) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        656,
+        -64
+      ],
+      "id": "00000000-0000-4000-8000-77c1d8164faf",
+      "name": "Audit Done Processed",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<REDACTED_URL>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.auditBody) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -144,
+        144
+      ],
+      "id": "00000000-0000-4000-8000-1204f47348e6",
+      "name": "Audit Invalid Sender",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// AD-025 / Lesson #49. External content must never touch JSON syntax. Built here in a Code\n// node rather than an n8n expression: the expression engine's support for modern operators\n// is not guaranteed, and a body that fails to render makes the node error into an unwired\n// error output - i.e. the very silence this fix exists to remove.\nvar cq = ($('Callback Dispatch Trigger').first().json || {}).callback_query || {};\nvar from = cq.from || {};\nreturn [{ json: { auditBody: {\n  workflow_name: $workflow.name,\n  event_type: 'followup.done.invalid_signature',\n  severity: 'security',\n  actor: 'unknown',\n  result: 'REJECTED',\n  entity_type: 'callback_request',\n  metadata: {\n    from_user_id: String(from.id === undefined || from.id === null ? 'unknown' : from.id),\n    from_username: String(from.username || 'unknown'),\n    callback_data: String(cq.data || '').slice(0, 300)\n  },\n  execution_id: $execution.id\n} } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -314,
+        144
+      ],
+      "id": "00000000-0000-4000-8000-640ab406210d",
+      "name": "Build Invalid Sender Audit"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Same boundary rule: mid is derived from callback_data, so it is external-derived content.\nvar src = $('Parse Done Callback').first().json || {};\nreturn [{ json: { auditBody: {\n  workflow_name: $workflow.name,\n  event_type: 'followup.done.processed',\n  severity: 'info',\n  actor: 'Operator',\n  result: 'DONE',\n  entity_type: 'followup_reminder',\n  metadata: { message_id: String(src.mid || '').slice(0, 120) },\n  execution_id: $execution.id\n} } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        486,
+        -64
+      ],
+      "id": "00000000-0000-4000-8000-26e3642e9f98",
+      "name": "Build Done Audit"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// AD-025 residual, CLOSED 2026-08-20. These two emitters are TERMINAL — nothing follows them —\n// so 12.01's canonical fix (\"wire error output 1 to the same functional target\") had no target,\n// and the finding was recorded as a NAMED RESIDUAL pending a durable surface. _ErrorReports now\n// exists, so per that ruling the residual converts to durable-first.\n//\n// The Invalid Sender emitter is the one that matters: it records SOMEBODY OTHER THAN Operator\n// pressing a Done button. With the sink unreachable that record currently vanishes, which means\n// an intrusion attempt could leave no trace at all — the precise shape AD-025 was raised about.\nconst e = $input.first() ? ($input.first().json || {}) : {};\nconst src = String(e.node_hint || 'Audit emitter');\nconst msg = String((e.error && e.error.message) || e.message || 'audit sink unreachable').slice(0,300);\nreturn [{ json: {\n  report_id: String(Date.now()) + '_fudone',\n  workflow_name: 'P12 - FollowUp Done Callback Handler',\n  node_name: src,\n  error_message: 'Audit event could not be written to the sink: ' + msg,\n  occurred_at: new Date().toISOString(),\n  disposition: 'pending',\n  disposition_at: ''\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        56,
+        324
+      ],
+      "id": "00000000-0000-4000-8000-b75665a08d86",
+      "name": "Build Audit Failure Report"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 100000001,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "report_id": "={{ $json['report_id'] }}",
+            "workflow_name": "={{ $json['workflow_name'] }}",
+            "node_name": "={{ $json['node_name'] }}",
+            "error_message": "={{ $json['error_message'] }}",
+            "occurred_at": "={{ $json['occurred_at'] }}",
+            "disposition": "={{ $json['disposition'] }}",
+            "disposition_at": "={{ $json['disposition_at'] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "report_id",
+              "displayName": "report_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "node_name",
+              "displayName": "node_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "occurred_at",
+              "displayName": "occurred_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "disposition",
+              "displayName": "disposition",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "disposition_at",
+              "displayName": "disposition_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        256,
+        324
+      ],
+      "id": "00000000-0000-4000-8000-32d245535f9b",
+      "name": "Record Audit Failure",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Callback Dispatch Trigger": {
+      "main": [
+        [
+          {
+            "node": "Is Operator?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Operator?": {
+      "main": [
+        [
+          {
+            "node": "Parse Done Callback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Invalid Sender Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Done Callback": {
+      "main": [
+        [
+          {
+            "node": "Mark MAQ Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark MAQ Done": {
+      "main": [
+        [
+          {
+            "node": "Edit Telegram Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Telegram Message": {
+      "main": [
+        [
+          {
+            "node": "Answer Callback Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer Callback Query": {
+      "main": [
+        [
+          {
+            "node": "Build Done Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Invalid Sender Audit": {
+      "main": [
+        [
+          {
+            "node": "Audit Invalid Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Done Audit": {
+      "main": [
+        [
+          {
+            "node": "Audit Done Processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Done Processed": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Build Audit Failure Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Invalid Sender": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Build Audit Failure Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Audit Failure Report": {
+      "main": [
+        [
+          {
+            "node": "Record Audit Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

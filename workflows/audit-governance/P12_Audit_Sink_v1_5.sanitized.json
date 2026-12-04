@@ -1,0 +1,850 @@
+{
+  "id": "pf89c2fba5c0fd14",
+  "name": "P12 – Audit Sink v1.5 [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "demo-audit-sink",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1376,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-b12d7c9caf79",
+      "name": "Webhook",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Header Auth (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// v1.5 BATCH INTAKE. A webhook execution is counted per POST, so a caller that emits one event\n// per item costs one execution per event. Email Classification did exactly that: 8-14 POSTs per\n// cycle, ~1,460 executions/month, over half of everything this sink consumed. A caller may now\n// send {\"events\":[...]} and pay ONE execution for the lot.\n// BACKWARD COMPATIBLE: a body without an events array is treated as one event, exactly as before.\n// The 29 single-event emitters elsewhere in the stack are untouched by this change.\nconst MAX_EVENTS = 500;\nconst raw = $input.all();\nconst expanded = [];\nfor (const it of raw) {\n  const b = it.json.body || it.json;\n  if (b && Array.isArray(b.events)) {\n    b.events.slice(0, MAX_EVENTS).forEach(function(e){ expanded.push({ json: { body: e || {}, _batch: true } }); });\n    if (b.events.length > MAX_EVENTS) {\n      expanded.push({ json: { body: { _overflow: b.events.length - MAX_EVENTS }, _batch: true } });\n    }\n  } else {\n    expanded.push({ json: { body: b, _batch: false } });\n  }\n}\n// Validate audit event payload (case-insensitive severity, approval_level enum check, schema v3.1)\n// An EMPTY batch would leave this node with zero output items, and n8n does not run a node that\n// receives nothing - so no response node would fire and the caller would hang until timeout.\n// Turn it into one invalid event instead: it reaches the DLQ and the caller gets a 400. An empty\n// batch is a caller defect and must be visible, not silent.\nif (expanded.length === 0) {\n  expanded.push({ json: { body: { _empty_batch: true }, _batch: true } });\n}\nconst items = expanded;\nconst results = [];\n\nfor (const item of items) {\n  const body = item.json.body || item.json;\n\n  const required = ['workflow_name', 'event_type', 'severity'];\n  const missing = required.filter(f => !body[f]);\n\n  if (missing.length > 0) {\n    results.push({\n      json: {\n        valid: false,\n        error: `Missing required fields: ${missing.join(', ')}`,\n        raw_payload: JSON.stringify(body).slice(0, 1000)\n      }\n    });\n    continue;\n  }\n\n  const validSeverity = ['info', 'warn', 'error', 'security'];\n  const severityLower = String(body.severity).toLowerCase();\n\n  if (!validSeverity.includes(severityLower)) {\n    results.push({\n      json: {\n        valid: false,\n        error: `Invalid severity: ${body.severity}. Must be one of info, warn, error, security (case-insensitive)`,\n        raw_payload: JSON.stringify(body).slice(0, 1000)\n      }\n    });\n    continue;\n  }\n\n  // Validate approval_level if provided (optional field)\n  if (body.approval_level !== undefined && body.approval_level !== '' && body.approval_level !== null) {\n    const validLevels = ['0', '1', '2', '3', 'X'];\n    const lvl = String(body.approval_level);\n    if (!validLevels.includes(lvl)) {\n      results.push({\n        json: {\n          valid: false,\n          error: `Invalid approval_level: ${body.approval_level}. Must be one of 0, 1, 2, 3, X or empty`,\n          raw_payload: JSON.stringify(body).slice(0, 1000)\n        }\n      });\n      continue;\n    }\n  }\n\n  const normalizedBody = { ...body, severity: severityLower };\n\n  results.push({\n    json: {\n      valid: true,\n      payload: normalizedBody\n    }\n  });\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1216,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-7f3c2714d28f",
+      "name": "Validate Required Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-a3af5cd965ed",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "=",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1056,
+        192
+      ],
+      "id": "00000000-0000-4000-8000-e1c043252cfa",
+      "name": "Is Valid?"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ new Date().toISOString() }}",
+            "source": "caller_invalid",
+            "raw_payload": "={{ $json.raw_payload }}",
+            "error_message": "={{ $json.error }}",
+            "retry_count": "0"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "raw_payload",
+              "displayName": "raw_payload",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "retry_count",
+              "displayName": "retry_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -880,
+        320
+      ],
+      "id": "00000000-0000-4000-8000-44484f56ae1d",
+      "name": "Write Invalid to _DLQ",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "00000000-0000-4000-8000-80beee760772",
+              "name": "timestamp",
+              "value": "={{ $json.payload.timestamp || new Date().toISOString() }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-815f0920b7eb",
+              "name": "execution_id",
+              "value": "={{ $json.payload.execution_id || 'audit-' + $execution.id }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-09b934f989fc",
+              "name": "workflow_name",
+              "value": "={{ $json.payload.workflow_name }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-6b98316e8f5a",
+              "name": "event_type",
+              "value": "={{ $json.payload.event_type }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-1381fdc1ad4d",
+              "name": "severity",
+              "value": "={{ $json.payload.severity }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-42bdc1079a35",
+              "name": "entity_id",
+              "value": "={{ $json.payload.entity_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-08683f2f550d",
+              "name": "entity_type",
+              "value": "={{ $json.payload.entity_type || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-f25cacd75072",
+              "name": "actor",
+              "value": "={{ $json.payload.actor || 'system' }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-d771cea93548",
+              "name": "result",
+              "value": "={{ $json.payload.result || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-6d2af106e35c",
+              "name": "duration_ms",
+              "value": "={{ $json.payload.duration_ms || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-894f3ce25148",
+              "name": "error_code",
+              "value": "={{ $json.payload.error_code || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-ec0b3d4e63bc",
+              "name": "error_message",
+              "value": "={{ ($json.payload.error_message || '').slice(0, 500) }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-4653f31edd95",
+              "name": "metadata",
+              "value": "={{ JSON.stringify($json.payload.metadata || {}).slice(0, 2000) }}",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-ca7cca883cc1",
+              "name": "trace_id",
+              "value": "={{ $json.payload.trace_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "f15",
+              "name": "payload_hash",
+              "value": "={{ $json.payload.payload_hash || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "f16",
+              "name": "approval_level",
+              "value": "={{ $json.payload.approval_level !== undefined && $json.payload.approval_level !== null ? String($json.payload.approval_level) : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "f17",
+              "name": "approval_evidence",
+              "value": "={{ $json.payload.approval_evidence || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "f18",
+              "name": "chain_hash",
+              "value": "={{ $json.payload.chain_hash || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "chain-hash-empty",
+              "name": "chain_hash",
+              "value": "={{ '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -880,
+        128
+      ],
+      "id": "00000000-0000-4000-8000-4b591055a8eb",
+      "name": "Normalize Payload"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 0,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ new Date().toISOString() }}",
+            "source": "audit_sink_self",
+            "raw_payload": "={{ JSON.stringify($json) }}",
+            "error_message": "{{ $json.error?.message || 'Sheets append failed' }}",
+            "retry_count": "0"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "raw_payload",
+              "displayName": "raw_payload",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "retry_count",
+              "displayName": "retry_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        0,
+        240
+      ],
+      "id": "00000000-0000-4000-8000-5644a18968aa",
+      "name": "Fallback to _DLQ",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<GOOGLE_FILE_ID>",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $json.timestamp }}",
+            "execution_id": "={{ $json.execution_id }}",
+            "workflow_name": "={{ $json.workflow_name }}",
+            "event_type": "={{ $json.event_type }}",
+            "severity": "={{ $json.severity }}",
+            "entity_id": "={{ $json.entity_id }}",
+            "entity_type": "={{ $json.entity_type }}",
+            "actor": "={{ $json.actor }}",
+            "result": "={{ $json.result }}",
+            "duration_ms": "={{ $json.duration_ms }}",
+            "error_code": "={{ $json.error_code }}",
+            "error_message": "={{ $json.error_message }}",
+            "metadata": "={{ $json.metadata }}",
+            "trace_id": "={{ $json.trace_id }}",
+            "payload_hash": "={{ $json.payload_hash }}",
+            "approval_level": "={{ $json.approval_level }}",
+            "approval_evidence": "={{ $json.approval_evidence }}",
+            "chain_hash": "={{ $json.chain_hash }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "severity",
+              "displayName": "severity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "entity_id",
+              "displayName": "entity_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "entity_type",
+              "displayName": "entity_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "result",
+              "displayName": "result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "duration_ms",
+              "displayName": "duration_ms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_code",
+              "displayName": "error_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "metadata",
+              "displayName": "metadata",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "trace_id",
+              "displayName": "trace_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload_hash",
+              "displayName": "payload_hash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "approval_level",
+              "displayName": "approval_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "approval_evidence",
+              "displayName": "approval_evidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "chain_hash",
+              "displayName": "chain_hash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -224,
+        128
+      ],
+      "id": "00000000-0000-4000-8000-1742948e0b0b",
+      "name": "Append to Audit Log",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Google Sheets OAuth2 (placeholder)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "<TELEGRAM_CHAT_ID>",
+        "text": "=🚨 AUDIT SINK FAILURE: Cannot write to Audit Log OR _DLQ. Sheets API may be down. Audit data lost. Workflow: {{ $('Normalize Payload').item.json.workflow_name }}, Event: {{ $('Normalize Payload').item.json.event_type }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        368
+      ],
+      "id": "00000000-0000-4000-8000-12c8aa42d12d",
+      "name": "Last Resort Alert",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Telegram Bot (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// ONE RESPONSE PER REQUEST, decided here, before the valid/invalid split.\n// In v1.4 the response was sent from two different branches (204 after the write, 400 after the\n// DLQ). With one event only one branch ever ran. In a MIXED batch both would run and the same\n// request would be answered twice - behaviour I will not build on without knowing it.\n// This is safe because the write outcome never reached the caller anyway: success, DLQ fallback\n// and last resort all answered 204. The response only ever reported VALIDITY, and validity is\n// fully known at this point.\n// Single event: identical to v1.4 (valid -> 204, invalid -> 400).\n// Batch: 400 only if EVERY event is invalid; otherwise 204. A 204 carries no body by\n// definition, so accepted/rejected counts live in this node's output in the execution record.\nconst all = $input.all().map(function(i){ return i.json || {}; });\nconst ok = all.filter(function(j){ return j.valid === true; }).length;\nconst bad = all.length - ok;\nreturn [{ json: { all_invalid: all.length > 0 && ok === 0, accepted: ok, rejected: bad,\n                  first_error: (all.find(function(j){ return j.valid !== true; }) || {}).error || '' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1056,
+        -68
+      ],
+      "id": "00000000-0000-4000-8000-fdbf0644b225",
+      "name": "Decide Response"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "as15c001",
+              "leftValue": "={{ $json.all_invalid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -836,
+        -68
+      ],
+      "id": "00000000-0000-4000-8000-736e1b4ae278",
+      "name": "All Invalid?"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'validation_failed', detail: $json.first_error, rejected: $json.rejected }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -616,
+        22
+      ],
+      "id": "00000000-0000-4000-8000-24777b7b1409",
+      "name": "Respond 400"
+    },
+    {
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 204
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -616,
+        -158
+      ],
+      "id": "00000000-0000-4000-8000-52e44d110d4d",
+      "name": "Respond 204"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Required Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Required Fields": {
+      "main": [
+        [
+          {
+            "node": "Decide Response",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Is Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Valid?": {
+      "main": [
+        [
+          {
+            "node": "Normalize Payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write Invalid to _DLQ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Invalid to _DLQ": {
+      "main": [
+        []
+      ]
+    },
+    "Normalize Payload": {
+      "main": [
+        [
+          {
+            "node": "Append to Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append to Audit Log": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Fallback to _DLQ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fallback to _DLQ": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Last Resort Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Last Resort Alert": {
+      "main": [
+        []
+      ]
+    },
+    "Decide Response": {
+      "main": [
+        [
+          {
+            "node": "All Invalid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All Invalid?": {
+      "main": [
+        [
+          {
+            "node": "Respond 400",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 204",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

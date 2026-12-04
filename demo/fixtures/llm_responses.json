@@ -1,0 +1,11 @@
+{
+  "ollama": [
+    { "match": "SYNTHETIC-BILL", "response": { "has_obligation": true, "type": "bill", "due_date": "2027-01-15", "due_time": "", "amount": "84.20", "counterparty": "Demo Water Utility", "action": "Pay the water bill", "confidence": 0.9 } },
+    { "match": "SYNTHETIC-FRAUD", "response": { "has_obligation": false, "type": "none", "due_date": "", "due_time": "", "amount": "", "counterparty": "", "action": "", "confidence": 1.0 } },
+    { "match": "", "response": { "has_obligation": false, "type": "none", "due_date": "", "due_time": "", "amount": "", "counterparty": "", "action": "", "confidence": 0.8 } }
+  ],
+  "openai": [
+    { "match": "SYNTHETIC-FRAUD", "response": { "agrees": false, "missed_obligation": { "has_obligation": true, "type": "other", "due_date": "", "due_time": "", "amount": "", "counterparty": "Demo Bank", "action": "Call the bank about a suspicious charge" }, "field_corrections": null, "reasoning": "Synthetic fraud alert requires action." } },
+    { "match": "", "response": { "agrees": true, "missed_obligation": null, "field_corrections": null, "reasoning": "Synthetic: prior decision is correct." } }
+  ]
+}

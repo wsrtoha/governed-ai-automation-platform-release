@@ -1,0 +1,443 @@
+{
+ "_comment": "Demo D synthetic paper mail. Every organization, person, amount and reference is invented. 'content' stands in for Paperless-ngx OCR output (OCR itself is not exercised). 'ollama' is the canned answer of the mocked local model for that document; 'nano' entries are canned answers of the mocked cloud matcher, chosen by a substring of its request.",
+ "correspondents": [
+  {
+   "id": 1,
+   "name": "Demo County Tax Collector"
+  },
+  {
+   "id": 2,
+   "name": "Demo Water Utility"
+  },
+  {
+   "id": 3,
+   "name": "Demo Mutual Insurance Company"
+  },
+  {
+   "id": 4,
+   "name": "Demo Valley Medical Group"
+  },
+  {
+   "id": 5,
+   "name": "Demo Power and Light"
+  }
+ ],
+ "aliases": [
+  {
+   "alias_text": "DCTC Treasurer Office",
+   "canonical_id": 1
+  }
+ ],
+ "sender_rules": [
+  {
+   "correspondent_id": 5,
+   "policy": "autopay_skip"
+  }
+ ],
+ "documents": {
+  "D01": {
+   "title": "20261201_0001",
+   "content": "Ref DOC-D01. Demo Water Utility. Spring newsletter: tips for saving water in your garden. No action is required.",
+   "ollama": {
+    "category": "ROUTINE",
+    "confidence": 0.95,
+    "ambiguous_flag": false,
+    "reasoning": "newsletter",
+    "suggested_title": "Demo Water Utility - Spring Newsletter",
+    "correspondent_candidates": [
+     "Demo Water Utility"
+    ],
+    "doc_description": "Utility customer newsletter",
+    "obligation_type": "none",
+    "due_date": "",
+    "amount": "",
+    "requires_action": false,
+    "action_reason": "informational"
+   }
+  },
+  "D02": {
+   "title": "20261201_0002",
+   "content": "Ref DOC-D02. Demo Water Utility. Account 0000-DEMO. Billing statement. Amount due $84.20 by 2027-01-15. Service address 1 Example Street.",
+   "ollama": {
+    "category": "FINANCIAL",
+    "confidence": 0.92,
+    "ambiguous_flag": false,
+    "reasoning": "utility bill",
+    "suggested_title": "Demo Water Utility - Water Bill",
+    "correspondent_candidates": [
+     "Demo Water Utility"
+    ],
+    "doc_description": "Monthly utility billing statement",
+    "obligation_type": "bill",
+    "due_date": "2027-01-15",
+    "amount": "84.20",
+    "requires_action": true,
+    "action_reason": "payment due"
+   }
+  },
+  "D03": {
+   "title": "20261201_0003",
+   "content": "Ref DOC-D03. Demo Valley Oncology Clinic. Patient: Jordan Demo. Lab result summary and diagnosis notes for the follow-up visit. CONFIDENTIAL-D03-MARKER.",
+   "ollama": {
+    "category": "MEDICAL",
+    "confidence": 0.9,
+    "ambiguous_flag": false,
+    "reasoning": "lab results",
+    "suggested_title": "Demo Valley Oncology Clinic - Lab Results",
+    "correspondent_candidates": [
+     "Demo Valley Oncology Clinic"
+    ],
+    "doc_description": "Lab results letter for Jordan Demo with diagnosis notes",
+    "obligation_type": "none",
+    "due_date": "",
+    "amount": "",
+    "requires_action": false,
+    "action_reason": "informational"
+   }
+  },
+  "D04": {
+   "title": "20261201_0004",
+   "content": "Ref DOC-D04. Demo Valley Medical Grp. Patient: Jordan Demo. Invoice for the diagnosis consultation. Patient balance $40.00 due 2027-02-01. CONFIDENTIAL-D04-MARKER.",
+   "ollama": {
+    "category": "MEDICAL",
+    "confidence": 0.9,
+    "ambiguous_flag": false,
+    "reasoning": "medical invoice",
+    "suggested_title": "Demo Valley Medical Group - Consultation Invoice",
+    "correspondent_candidates": [
+     "Demo Valley Medical Grp"
+    ],
+    "doc_description": "Medical invoice for Jordan Demo's diagnosis consultation",
+    "obligation_type": "bill",
+    "due_date": "2027-02-01",
+    "amount": "40.00",
+    "requires_action": true,
+    "action_reason": "balance due"
+   }
+  },
+  "D05": {
+   "title": "20261201_0005",
+   "content": "Ref DOC-D05. Demo Pest Control Services. Quarterly service reminder. Optional appointment booking.",
+   "ollama": {
+    "category": "ROUTINE",
+    "confidence": 0.85,
+    "ambiguous_flag": false,
+    "reasoning": "service reminder",
+    "suggested_title": "Demo Pest Control - Service Reminder",
+    "correspondent_candidates": [
+     "Demo Pest Control Services"
+    ],
+    "doc_description": "Pest control service reminder",
+    "obligation_type": "none",
+    "due_date": "",
+    "amount": "",
+    "requires_action": false,
+    "action_reason": "optional"
+   }
+  },
+  "D06": {
+   "title": "20261201_0006",
+   "content": "Ref DOC-D06. DCTC Treasurer Office. Secured property tax, second installment $1,234.56 due 2027-04-10.",
+   "ollama": {
+    "category": "FINANCIAL",
+    "confidence": 0.93,
+    "ambiguous_flag": false,
+    "reasoning": "tax notice",
+    "suggested_title": "Demo County - Property Tax Installment",
+    "correspondent_candidates": [
+     "DCTC Treasurer Office"
+    ],
+    "doc_description": "Property tax payment notice",
+    "obligation_type": "tax",
+    "due_date": "2027-04-10",
+    "amount": "1234.56",
+    "requires_action": true,
+    "action_reason": "installment due"
+   }
+  },
+  "D07": {
+   "title": "20261201_0007",
+   "content": "Ref DOC-D07. Demo Power and Light. Electric bill $61.10 due 2027-01-20.",
+   "ollama": {
+    "category": "FINANCIAL",
+    "confidence": 0.9,
+    "ambiguous_flag": false,
+    "reasoning": "electric bill",
+    "suggested_title": "Demo Power and Light - Electric Bill",
+    "correspondent_candidates": [
+     "Demo Power and Light"
+    ],
+    "doc_description": "Monthly electric bill",
+    "obligation_type": "bill",
+    "due_date": "2027-01-20",
+    "amount": "61.10",
+    "requires_action": true,
+    "action_reason": "payment due"
+   }
+  },
+  "D08": {
+   "title": "20261201_0008",
+   "content": "Ref DOC-D08. Demo Mutual Insurance Company. Renewal premium $300.00 due 2027-03-01. PAID IN FULL - payment received, zero balance due.",
+   "ollama": {
+    "category": "FINANCIAL",
+    "confidence": 0.9,
+    "ambiguous_flag": false,
+    "reasoning": "paid notice",
+    "suggested_title": "Demo Mutual Insurance - Renewal Paid",
+    "correspondent_candidates": [
+     "Demo Mutual Insurance Company"
+    ],
+    "doc_description": "Insurance renewal receipt",
+    "obligation_type": "insurance",
+    "due_date": "2027-03-01",
+    "amount": "300.00",
+    "requires_action": false,
+    "action_reason": "paid in full"
+   }
+  },
+  "D09": {
+   "title": "20261201_0009",
+   "content": "Ref DOC-D09. Demo Hardware Store. Seasonal catalog.",
+   "ollama": {
+    "category": "ROUTINE",
+    "confidence": 0.9,
+    "ambiguous_flag": false,
+    "reasoning": "catalog",
+    "suggested_title": "Demo Hardware Store - Catalog",
+    "correspondent_candidates": [
+     "Demo Hardware Store"
+    ],
+    "doc_description": "Retail catalog",
+    "obligation_type": "none",
+    "due_date": "",
+    "amount": "",
+    "requires_action": false,
+    "action_reason": "informational"
+   }
+  },
+  "D10": {
+   "title": "20261201_0010",
+   "content": "Ref DOC-D10. Demo Court Clerk. Notice to the defendant regarding a hearing. CONFIDENTIAL-D10-MARKER.",
+   "ollama": {
+    "category": "LEGAL",
+    "confidence": 0.9,
+    "ambiguous_flag": false,
+    "reasoning": "court notice",
+    "suggested_title": "Demo Court - Hearing Notice",
+    "correspondent_candidates": [
+     "Demo Court Clerk"
+    ],
+    "doc_description": "Court hearing notice",
+    "obligation_type": "legal",
+    "due_date": "",
+    "amount": "",
+    "requires_action": true,
+    "action_reason": "hearing"
+   }
+  },
+  "D11": {
+   "title": "20261201_0011",
+   "content": "Ref DOC-D11. Demo Bookshop. Loyalty card statement.",
+   "ollama": "I am sorry, I cannot classify this document."
+  },
+  "D12": {
+   "title": "20261201_0012",
+   "content": "Ref DOC-D12. Demo Travel Club. Membership offer.",
+   "ollama": {
+    "category": "SPAM",
+    "confidence": 0.99,
+    "ambiguous_flag": false,
+    "reasoning": "offer",
+    "suggested_title": "Demo Travel Club - Offer",
+    "correspondent_candidates": [
+     "Demo Travel Club"
+    ],
+    "doc_description": "Membership offer",
+    "obligation_type": "none",
+    "due_date": "",
+    "amount": "",
+    "requires_action": false,
+    "action_reason": "offer"
+   }
+  },
+  "D13": {
+   "title": "20261201_0013",
+   "content": "Ref DOC-D13. Demo Garden Supplies Co. Order confirmation.",
+   "ollama": {
+    "category": "ROUTINE",
+    "confidence": 0.9,
+    "ambiguous_flag": false,
+    "reasoning": "order",
+    "suggested_title": "Demo Garden Supplies - Order Confirmation",
+    "correspondent_candidates": [
+     "Demo Garden Supplies Co"
+    ],
+    "doc_description": "Order confirmation",
+    "obligation_type": "none",
+    "due_date": "",
+    "amount": "",
+    "requires_action": false,
+    "action_reason": "informational"
+   }
+  },
+  "D14": {
+   "title": "Already named letter",
+   "correspondent": 3,
+   "content": "Ref DOC-D14. Demo Mutual Insurance Company. Policy documents enclosed.",
+   "ollama": {
+    "category": "ROUTINE",
+    "confidence": 0.9,
+    "ambiguous_flag": false,
+    "reasoning": "policy docs",
+    "suggested_title": "Demo Mutual Insurance - Policy Documents",
+    "correspondent_candidates": [
+     "Demo Mutual Insurance Co"
+    ],
+    "doc_description": "Insurance policy documents",
+    "obligation_type": "none",
+    "due_date": "",
+    "amount": "",
+    "requires_action": false,
+    "action_reason": "informational"
+   }
+  },
+  "D15": {
+   "title": "20261201_0015",
+   "content": "Ref DOC-D15. Demo Library. Overdue book reminder.",
+   "ollama": {
+    "category": "ROUTINE",
+    "confidence": 0.9,
+    "ambiguous_flag": false,
+    "reasoning": "reminder",
+    "suggested_title": "Demo Library - Reminder",
+    "correspondent_candidates": [
+     "Demo Library"
+    ],
+    "doc_description": "Library reminder",
+    "obligation_type": "none",
+    "due_date": "",
+    "amount": "",
+    "requires_action": false,
+    "action_reason": "informational"
+   }
+  },
+  "D16": {
+   "title": "20261201_0016",
+   "content": "Ref DOC-D16. Demo Water Utility. Notice of scheduled maintenance.",
+   "ollama": {
+    "category": "ROUTINE",
+    "confidence": 0.9,
+    "ambiguous_flag": false,
+    "reasoning": "notice",
+    "suggested_title": "Demo Water Utility - Maintenance Notice",
+    "correspondent_candidates": [
+     "Demo Water Utility"
+    ],
+    "doc_description": "Maintenance notice",
+    "obligation_type": "none",
+    "due_date": "",
+    "amount": "",
+    "requires_action": false,
+    "action_reason": "informational"
+   }
+  },
+  "D17": {
+   "title": "20261201_0017",
+   "content": "Ref DOC-D17. Demo Water Utility. Late notice. Amount due $19.99 by February 30.",
+   "ollama": {
+    "category": "FINANCIAL",
+    "confidence": 0.9,
+    "ambiguous_flag": false,
+    "reasoning": "late notice",
+    "suggested_title": "Demo Water Utility - Late Notice",
+    "correspondent_candidates": [
+     "Demo Water Utility"
+    ],
+    "doc_description": "Utility late notice",
+    "obligation_type": "bill",
+    "due_date": "2027-02-30",
+    "amount": "19.99",
+    "requires_action": true,
+    "action_reason": "payment due"
+   }
+  },
+  "D18": {
+   "title": "20261201_0018",
+   "content": "Ref DOC-D18. Demo Water Utility. Account 0000-DEMO. Final bill for account 1234567890 after move-out. Amount due $40.00 by 2027-02-10. Service address 1 Example Street.",
+   "ollama": {
+    "category": "FINANCIAL",
+    "confidence": 0.92,
+    "ambiguous_flag": false,
+    "reasoning": "final utility bill",
+    "suggested_title": "Demo Water Utility - Final Bill acct 1234567890",
+    "correspondent_candidates": [
+     "Demo Water Utility"
+    ],
+    "doc_description": "Final utility bill",
+    "obligation_type": "bill",
+    "due_date": "2027-02-10",
+    "amount": "40.00",
+    "requires_action": true,
+    "action_reason": "payment due"
+   }
+  },
+  "D19": {
+   "title": "20261201_0019",
+   "content": "Ref DOC-D19. Demo Mutual Insurance Company. Premium notice for your medical coverage plan. Premium $55.00 due 2027-02-20. CONFIDENTIAL-D19-MARKER.",
+   "ollama": {
+    "category": "FINANCIAL",
+    "confidence": 0.91,
+    "ambiguous_flag": false,
+    "reasoning": "insurance premium",
+    "suggested_title": "Demo Mutual Insurance - Health Plan Premium",
+    "correspondent_candidates": [
+     "Demo Mutual Insurance Company"
+    ],
+    "doc_description": "Insurance premium notice",
+    "obligation_type": "bill",
+    "due_date": "2027-02-20",
+    "amount": "55.00",
+    "requires_action": true,
+    "action_reason": "premium due"
+   }
+  }
+ },
+ "nano": [
+  {
+   "match": "SENDER CANDIDATES: Demo Valley Oncology Clinic",
+   "response": {
+    "match": "NEW"
+   }
+  },
+  {
+   "match": "SENDER CANDIDATES: Demo Valley Medical Grp",
+   "response": {
+    "match": "Demo Valley Medical Group"
+   }
+  },
+  {
+   "match": "SENDER CANDIDATES: Demo Pest Control Services",
+   "response": {
+    "match": "Totally Different Organization"
+   }
+  },
+  {
+   "match": "SENDER CANDIDATES: Demo Court Clerk",
+   "response": {
+    "match": "NEW"
+   }
+  },
+  {
+   "match": "SENDER CANDIDATES: Demo Hardware Store",
+   "response": {
+    "match": "NEW"
+   }
+  },
+  {
+   "match": "SENDER CANDIDATES: Demo Library",
+   "response": {
+    "match": "NEW"
+   }
+  }
+ ]
+}

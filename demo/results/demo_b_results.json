@@ -1,0 +1,239 @@
+{
+  "demo": "Demo B – governed human authorization",
+  "started_at": "2026-12-04T11:20:43.459Z",
+  "finished_at": "2026-12-04T11:21:44.063Z",
+  "n8n": "2.30.3",
+  "passed": 17,
+  "findings": 0,
+  "failed": 0,
+  "total": 17,
+  "steps": [
+    {
+      "id": "B-1",
+      "title": "Tier 1 request -> pending log row with payload hash and resume URL, Telegram card with approve/reject/override, audit event",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "status": "pending",
+        "hash_len": 64,
+        "buttons": [
+          "approve",
+          "reject",
+          "override"
+        ],
+        "audit": [
+          "approval.config.timeout_override",
+          "approval.requested"
+        ]
+      }
+    },
+    {
+      "id": "B-2",
+      "title": "Operator taps Approve -> callback handler resumes the waiting gate; log approved, message updated, decision audited",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "status": "approved",
+        "approver": "Operator",
+        "telegram": [
+          "editMessageText",
+          ""
+        ],
+        "audit": [
+          "approval.granted"
+        ]
+      }
+    },
+    {
+      "id": "B-3",
+      "title": "Operator taps Reject -> log rejected, rejection audited",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "status": "rejected",
+        "audit": [
+          "approval.callback.processed",
+          "approval.rejected"
+        ]
+      }
+    },
+    {
+      "id": "B-4",
+      "title": "No answer within the configured 5 s timeout -> log timed_out, timeout audited (fails closed: no approval)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "status": "timed_out",
+        "audit": [
+          "approval.config.timeout_override",
+          "approval.requested",
+          "approval.timeout"
+        ]
+      }
+    },
+    {
+      "id": "B-5",
+      "title": "Approve tapped by a non-operator account -> refused and audited, request stays pending",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "status": "pending",
+        "audit": [
+          "approval.callback.invalid_signature"
+        ]
+      }
+    },
+    {
+      "id": "B-6",
+      "title": "Replayed Approve on an already decided request -> no state change, replay audited, gate not resumed again",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "row_unchanged": true,
+        "changed_fields": [],
+        "gate_resumed_again": false,
+        "audit_for_request": [
+          "approval.callback.replay_detected"
+        ],
+        "telegram": []
+      }
+    },
+    {
+      "id": "B-7",
+      "title": "Tier 0 action -> audited bypass, no Telegram card, no log row",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "audit": [
+          "approval.bypassed.tier_0"
+        ],
+        "telegram": [],
+        "log_row": false
+      }
+    },
+    {
+      "id": "B-8",
+      "title": "Tier 2 action (not implemented) -> blocked and audited, no Telegram card",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "audit": [
+          "approval.blocked.tier_not_implemented"
+        ],
+        "telegram": [],
+        "log_row": false
+      }
+    },
+    {
+      "id": "B-9a",
+      "title": "Unknown action type (no config row) -> fails closed: no Telegram card, no approval",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "telegram": [],
+        "log_row": false
+      }
+    },
+    {
+      "id": "B-9b",
+      "title": "Unknown action type -> the block is audited",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "audit": [
+          "approval.blocked.gate_down"
+        ]
+      }
+    },
+    {
+      "id": "B-10",
+      "title": "/killswitch off from the operator -> switch OFF, toggle audited; the next approval request is blocked before any card; /killswitch on restores",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "off": true,
+        "toggle_audit": [
+          "master_switch.toggled_off"
+        ],
+        "blocked_request_audit": [
+          "approval.blocked.kill_switch",
+          "master_switch.toggled_on"
+        ],
+        "on": true
+      }
+    },
+    {
+      "id": "B-11",
+      "title": "/killswitch off from a foreign chat -> refused, switch unchanged, refusal reported",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "switch": "ON",
+        "telegram": [
+          "⚠️ Unauthorized command attempt from cha"
+        ]
+      }
+    },
+    {
+      "id": "B-12",
+      "title": "LIMITATION: approvals are not re-verified against the payload hash at callback time (hash_verification_result stays not_applicable)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "approved": 1,
+        "hash_verification": [
+          "not_applicable"
+        ]
+      }
+    },
+    {
+      "id": "B-13",
+      "title": "Audit log and dead-letter sheet unavailable -> Audit Sink raises its last-resort Telegram alert; nothing is written to the audit log",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "last_resort_alerts": 2,
+        "approval_card_still_sent": true,
+        "note": "by design (canonized in Approval Gate v2.0.10/v2.0.11): audit failure does not block any return path; the request proceeds and the sink raises its alert"
+      }
+    },
+    {
+      "id": "B-14",
+      "title": "Tap for a request id that has no log row -> audited as row-not-found, nothing resumed or changed",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "audit_for_request": [
+          "approval.callback.row_not_found"
+        ],
+        "telegram": [
+          "sendMessage"
+        ]
+      }
+    },
+    {
+      "id": "B-15",
+      "title": "\"Done\" tapped on a reminder by a non-operator account -> refused and audited, queue row unchanged",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "done": "",
+        "audit": [
+          "followup.done.invalid_signature"
+        ]
+      }
+    },
+    {
+      "id": "B-16",
+      "title": "\"Done\" tapped by the operator -> queue row marked done, audited",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "done": "Yes",
+        "audit": [
+          "followup.done.processed"
+        ]
+      }
+    }
+  ]
+}

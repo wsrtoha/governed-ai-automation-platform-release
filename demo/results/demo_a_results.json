@@ -1,0 +1,171 @@
+{
+  "demo": "A – audit integrity",
+  "started_at": "2026-12-04T11:20:10.328Z",
+  "finished_at": "2026-12-04T11:20:43.414Z",
+  "n8n": "2.30.3",
+  "passed": 14,
+  "findings": 0,
+  "failed": 0,
+  "total": 14,
+  "steps": [
+    {
+      "id": "A-1",
+      "title": "Valid event -> 204, one row appended (unhashed until re-chaining)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "http": 204,
+        "audit_rows": 9,
+        "chain_hash": ""
+      }
+    },
+    {
+      "id": "A-2",
+      "title": "Missing auth header -> rejected, nothing written",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "http": 403,
+        "audit_rows": 9
+      }
+    },
+    {
+      "id": "A-3",
+      "title": "All-invalid batch -> 400, rejected events go to the dead-letter sheet, audit log untouched",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "http": 400,
+        "audit_rows": 9,
+        "dlq_rows": 2
+      }
+    },
+    {
+      "id": "A-4",
+      "title": "Mixed batch (2 valid, 1 invalid) -> 204, 2 rows appended, 1 dead-lettered",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "http": 204,
+        "audit_rows": 11,
+        "dlq_rows": 3
+      }
+    },
+    {
+      "id": "A-5",
+      "title": "Same event sent twice -> two rows (the sink does not deduplicate; idempotency belongs to callers)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "audit_rows": 13
+      }
+    },
+    {
+      "id": "A-6",
+      "title": "Verify with an unhashed tail -> PASS over the hashed rows only; the tail is not yet covered",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "result": "PASS",
+        "rows_verified": "8",
+        "hashed_rows": 8,
+        "total_rows": 14,
+        "config_status": "PASS at 2026-12-04T11:20:16.152Z"
+      }
+    },
+    {
+      "id": "A-7",
+      "title": "Re-Chainer extends the chain over the tail (lock acquired and released)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "updates": "6",
+        "halt": "false",
+        "hashed_rows": 14,
+        "total_rows": 14,
+        "lock_after": "",
+        "status": "ran_at=2026-12-04T11:20:19.086Z updates=6 halt=false oldest_unhashed=2026-12-04T11:20:10.406Z"
+      }
+    },
+    {
+      "id": "A-8",
+      "title": "Verify after re-chaining -> PASS covering every hashed row",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "result": "PASS",
+        "rows_verified": "14",
+        "hashed_rows": 14
+      }
+    },
+    {
+      "id": "A-9",
+      "title": "One field edited in data row 3 -> FAIL at that row, Telegram alert, FAIL recorded in config",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "result": "FAIL",
+        "first_broken_sheet_row": "4",
+        "telegram_alerts": 1,
+        "config_status": "FAIL at 2026-12-04T11:20:24.940Z"
+      }
+    },
+    {
+      "id": "A-10",
+      "title": "LIMITATION: whole chain rewritten from genesis by someone with write access -> PASS (not detected)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "result": "PASS",
+        "note": "expected: the chain alone cannot detect a consistent full rewrite"
+      }
+    },
+    {
+      "id": "A-11",
+      "title": "Same rewrite with an externally recorded anchor hash -> FAIL_ANCHOR_NOT_FOUND (rewrite detected)",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "result": "FAIL_ANCHOR_NOT_FOUND",
+        "anchor_hash_prefix": "e0cf8e"
+      }
+    },
+    {
+      "id": "A-12",
+      "title": "Master switch OFF -> Verify halts at its first gate, emits a halt event, writes no verification status",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "verification_result": null,
+        "last_event": "workflow.halted_by_master_switch"
+      }
+    },
+    {
+      "id": "A-13",
+      "title": "Two rows with the same timestamp but different event types -> Re-Chainer hashes each row in place; Verify PASS",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "http": 204,
+        "rows_with_that_timestamp": 2,
+        "hashed": 2,
+        "rechainer_updates": "2",
+        "verify": "PASS",
+        "first_broken_row": null
+      }
+    },
+    {
+      "id": "A-14",
+      "title": "Two rows that are exact duplicates -> Re-Chainer halts before them, writes no hash there, and sends the HALT alert",
+      "result": "PASS",
+      "pass": true,
+      "observed": {
+        "http": 204,
+        "duplicate_rows": 2,
+        "hashed": 0,
+        "status": "ran_at=2026-12-04T11:20:43.222Z updates=0 halt=true oldest_unhashed=2026-12-04T11:20:40.039Z",
+        "telegram_alerts": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+%% Edge legend: solid arrow = data plane | thick arrow = approval and control | dotted arrow = audit events
+flowchart TB
+  OP([Operator - Telegram])
+  subgraph CLOUD["Managed cloud n8n - production"]
+    ING[Email Ingest] --> EC[Email Classification]
+    EC --> QW[Operator queues and notifications]
+    CE[Commitments Extraction] --> FU[Follow-up reminders]
+    AG[Approval Gate]
+    ACH[Approval Callback Handler]
+    MS[Master Switch Control]
+    AS[Audit Sink] --> HL[(Hash-chained audit log)]
+    HL --> CV[Audit Chain Verify]
+    WD[Host and SMS Watchdog]
+    EN[Error Notifications]
+    BR[Bridge Reader] --> TK[Tasks and reminders]
+  end
+  PH([Operator phone])
+  subgraph LOCAL["Self-hosted n8n + Docker - production, no inbound path from cloud or internet"]
+    PL[OCR document store] --> DSC[Document Sensitivity Classifier]
+    DSC --> OL[(Local LLM)]
+    DSC --> PG[(PostgreSQL)]
+    BS[Bridge Sender] --> PG
+    BW[Beacon Writer]
+    BM[Message Bus Monitor - read-only] --> PG
+    SI[SMS Intake] --> PG
+    SP[SMS Processor] --> OL
+    SP --> PG
+    PI[Ping Intake] --> PG
+    PM[Ping Monitor]
+    LER[Local Error Reporter - durable first] --> PG
+  end
+  subgraph CLOUD2["Managed cloud n8n - production, continued"]
+    RC[Audit Chain Re-Chainer]
+    HB[Audit Verify Heartbeat]
+    TS[Task Sync] --> GT[Google Tasks]
+    TCS[Task Completion Sync]
+  end
+  EC -->|data| OAI[OpenAI API]
+  EC -->|data, review| ANT[Anthropic API]
+  CE -->|data| OAI
+  CE -->|data, review| ANT
+  DSC -->|data: description, sender names, known list - when no local match| OAI
+  BS -->|data: obligation fields| BR
+  BW -->|data: heartbeat| WD
+  PH -->|SMS, private overlay| SI
+  PH -->|pings, private overlay| PI
+  SP -->|data: SMS text, optional recall audit| OAI
+  PM -->|alerts| OP
+  LER -->|alerts| OP
+  HB -->|alerts| OP
+  TS ==>|approval request| AG
+  GT -->|completion| TCS
+  OP ==>|approval| ACH
+  ACH ==>|resume| AG
+  AG ==>|request| OP
+  OP ==>|control| MS
+  WD -->|alerts| OP
+  EN -->|alerts| OP
+  EC -.->|audit| AS
+  CE -.->|audit| AS
+  AG -.->|audit| AS
+  ACH -.->|audit| AS
+  MS -.->|audit| AS
+  RC -->|chain tail| HL
+  HL --> HB

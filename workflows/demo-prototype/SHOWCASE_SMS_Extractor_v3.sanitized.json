@@ -1,0 +1,689 @@
+{
+  "id": "pf6d8f5a4b6022a4",
+  "name": "SHOWCASE – SMS Obligation Extractor – Hybrid Local + Cloud AI (P12) [SANITIZED]",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "# SMS Obligation Extractor – Hybrid Local + Cloud AI\n\n**PROTOTYPE demo, never run in production.** Assembled for this portfolio from the logic of the production pair SMS Intake + SMS Processor (P12, self-hosted n8n), so that the pipeline can be shown as one runnable workflow. A **local LLM** extracts bills, appointments and legal deadlines from incoming SMS; a **cloud LLM** audits every message; results are stored in Postgres under enforced retention rules.",
+        "height": 240,
+        "width": 2960,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -200
+      ],
+      "id": "00000000-0000-4000-8000-2a5cde37331d",
+      "name": "Title"
+    },
+    {
+      "parameters": {
+        "content": "# 1 · CONTROL\n\nRuns every 10 minutes. A **master switch** and a config flag are read first. If the system is disabled, nothing else runs.",
+        "height": 520,
+        "width": 600,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        60
+      ],
+      "id": "00000000-0000-4000-8000-e377a0a5e64c",
+      "name": "1 – CONTROL"
+    },
+    {
+      "parameters": {
+        "content": "# 2 · LOCAL AI PROCESSING\n\nUp to 3 pending messages per run go to **Qwen 2.5 7B on Ollama** (temperature 0) with a prompt anchored to the SMS received date. Output is validated in code: allowed types only, real calendar dates, past due dates cleared.",
+        "height": 520,
+        "width": 1000,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        60
+      ],
+      "id": "00000000-0000-4000-8000-fd8f0f67a18b",
+      "name": "2 – LOCAL AI PROCESSING"
+    },
+    {
+      "parameters": {
+        "content": "# 3 · SECOND-MODEL CLOUD AUDIT\n\nWhen enabled, **GPT-5.4 nano** re-reads the raw SMS text, so message content leaves the local network. It also sees the local result, labelled as a prior decision that may be wrong – a second opinion, not a blind audit. If the flag is off or the call fails, processing continues on the local result.",
+        "height": 520,
+        "width": 800,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        60
+      ],
+      "id": "00000000-0000-4000-8000-c3225f1240b0",
+      "name": "3 – SECOND-MODEL CLOUD AUDIT"
+    },
+    {
+      "parameters": {
+        "content": "# 4 · RECONCILIATION\n\nThe local result stays primary. An obligation found only by the auditor **promotes** the row (tag `nano_recall`). The auditor's verdict is stored beside the local result and nothing is dropped. Writes use **parameterized SQL**.",
+        "height": 520,
+        "width": 440,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2480,
+        60
+      ],
+      "id": "00000000-0000-4000-8000-bf2d59ff2558",
+      "name": "4 – RECONCILIATION"
+    },
+    {
+      "parameters": {
+        "content": "# 5 · PRIVACY AND RETENTION\n\nRuns every cycle while the system is enabled. Message text is erased after **7 days** (noise-labelled) or **30 days** (all others); one-time-code text is erased once audited, **48 h at most**. Drop-log rows are deleted after 30 days; unprocessed rows older than 30 days are **flagged, not deleted**.",
+        "height": 300,
+        "width": 1640,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        620
+      ],
+      "id": "00000000-0000-4000-8000-43af6106ee37",
+      "name": "5 – PRIVACY AND RETENTION"
+    },
+    {
+      "parameters": {
+        "content": "# DOCUMENTED RESULT\n\nOperator record from acceptance testing of the production logic (not reproduced in this repository): the local model marked a fraud-related notification as **no action needed**, with full confidence. The cloud auditor flagged it and the alert was delivered. That is why every message is audited, not only uncertain ones.",
+        "height": 300,
+        "width": 1280,
+        "color": 1
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        620
+      ],
+      "id": "00000000-0000-4000-8000-e8530c3feddd",
+      "name": "Documented result"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "id": "00000000-0000-4000-8000-a0399a3b55fe",
+      "name": "Trigger – every 10 minutes"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT ms.enabled, nc.nano_enabled FROM p12_master_switch ms CROSS JOIN p12_nano_config nc WHERE ms.id=1 AND nc.id=1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        200,
+        300
+      ],
+      "id": "00000000-0000-4000-8000-c68a7533961b",
+      "name": "Read kill switch (Postgres)",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-a7061007cf09",
+              "leftValue": "={{ $json.enabled }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        300
+      ],
+      "id": "00000000-0000-4000-8000-4347995ac65d",
+      "name": "System enabled?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, message_id, sender, sender_is_shortcode, body, received_at, status, layer1_reason FROM p12_sms_inbox WHERE (status='pending' AND body IS NOT NULL) OR (status='otp_dropped' AND nano_audited_at IS NULL AND body IS NOT NULL) ORDER BY ingested_at LIMIT 3;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        640,
+        300
+      ],
+      "id": "00000000-0000-4000-8000-f25f3032987b",
+      "name": "Fetch new SMS (Postgres)",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM p12_sms_drops WHERE dropped_at < now() - interval '30 days';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        400,
+        800
+      ],
+      "id": "00000000-0000-4000-8000-ffc8cff03fa9",
+      "name": "Purge drop log > 30 d",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE p12_sms_inbox SET status='expired_unprocessed' WHERE status IN ('pending','error') AND received_at < now() - interval '30 days';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        700,
+        800
+      ],
+      "id": "00000000-0000-4000-8000-74a5014a2d02",
+      "name": "Flag stale rows > 30 d",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE p12_sms_inbox SET body=NULL WHERE body IS NOT NULL AND status<>'otp_dropped' AND ((layer1_reason LIKE 'noise:%' AND received_at < now() - interval '7 days') OR received_at < now() - interval '30 days' OR processed_at < now() - interval '30 days');",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        1000,
+        800
+      ],
+      "id": "00000000-0000-4000-8000-546aa50dc41c",
+      "name": "Erase old SMS text 7/30 d",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE p12_sms_inbox SET body=NULL WHERE status='otp_dropped' AND body IS NOT NULL AND (nano_audited_at IS NOT NULL OR received_at < now() - interval '48 hours');",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        1300,
+        800
+      ],
+      "id": "00000000-0000-4000-8000-d92a9f572f27",
+      "name": "Erase OTP text ≤ 48 h",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const body=String($json.body||'').replace(/\\\\n/g,'\\n').trim();\nconst rcv=$json.received_at? new Date($json.received_at) : new Date();\nconst anchorDate=rcv.toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});\nconst anchorWeekday=rcv.toLocaleDateString('en-US',{weekday:'long',timeZone:'America/Los_Angeles'});\nconst prompt=\"You extract obligations from ONE SMS message. Decide if this SMS states an obligation requiring the recipient's ACTION. IMPORTANT: an obligation does NOT require a deadline — a message can state a real obligation with NO date at all (e.g. a prescription ready for pickup, a package waiting, a form to submit). If a real action is expected of the recipient, has_obligation is true even when due_date is empty. An obligation is something Operator must do or attend, or something owed BY or TO him. A commercial offer, promotion, sale, or discount with an expiry date is NOT an obligation, however urgent its wording. If the deadline belongs to a seller's offer rather than to an action Operator must take, return has_obligation = false. type MUST be exactly one of: tax (tax authority deadline), bill (money owed / payment due), legal (court or legal response required), insurance (policy action/renewal), appointment (scheduled visit to attend or confirm), delivery (pickup or delivery requiring action), other (real obligation not fitting above), none (no obligation). Marketing, promos, compliance boilerplate, greetings, plain FYI = none. EXAMPLES: 'Operator, Rx is ready for pickup at XYZ Pharmacy' -> has_obligation true, type delivery, due_date empty, due_time empty. 'Your payment of $450 is due on July 24' -> has_obligation true, type bill, due_date 2026-07-24, due_time empty. 'appt on 07-21-26 at 02:30p' -> has_obligation true, type appointment, due_date 2026-07-21, due_time 14:30. 'FLASH SALE 40% off ends Friday!' -> has_obligation false, type none. 'Hi, this is Ryan from SomeShop, check our shipping rates' -> has_obligation false, type none. This message was received on \"+anchorWeekday+\" \"+anchorDate+\", America/Los_Angeles. Resolve ALL relative dates (friday, tomorrow, next week) against this anchor. due_date MUST be an absolute date YYYY-MM-DD or empty string — NEVER a relative phrase, NEVER invented: if the text states no date, due_date MUST be empty. due_time: if the text states a clock time for the obligation (2:30pm, 02:30p, 14:30), convert it to 24-hour HH:MM; if no time stated, due_time MUST be empty — NEVER invented. Return STRICT JSON only: {\\\"has_obligation\\\": boolean, \\\"type\\\": \\\"...\\\", \\\"due_date\\\": \\\"YYYY-MM-DD or empty\\\", \\\"due_time\\\": \\\"HH:MM 24-hour or empty\\\", \\\"amount\\\": \\\"plain number or empty\\\", \\\"counterparty\\\": \\\"who, or empty\\\", \\\"action\\\": \\\"short phrase, or empty\\\", \\\"confidence\\\": 0.0-1.0}. SMS SENDER: \"+($json.sender||'')+\"\\nSMS TEXT: \"+body;\nreturn { json: { ...$json, _prompt: prompt, _anchor_date: anchorDate, _body_clean: body } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        300
+      ],
+      "id": "00000000-0000-4000-8000-199ec6bc203c",
+      "name": "Build date-anchored prompt"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://<LOCAL_SERVICE>/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model:'qwen2.5:7b-instruct-q4_K_M', stream:false, format:'json', keep_alive:'30m', options:{temperature:0.0, num_ctx:2048}, prompt: $json._prompt}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        300
+      ],
+      "id": "00000000-0000-4000-8000-188e7f668001",
+      "name": "LOCAL LLM – Qwen 2.5 on Ollama"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// v1.6.1: drop Ollama context token array (~750 ints/item) + other bulk fields before they propagate through the run\nreturn { json: { response: $json.response, done_reason: $json.done_reason } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        300
+      ],
+      "id": "00000000-0000-4000-8000-2d84597d611b",
+      "name": "Drop token context"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const src=$('Build date-anchored prompt').itemMatching($itemIndex).json;\nlet ob=null, qwen_ok=true;\ntry{\n  const o=JSON.parse($json.response);\n  const t=String(o.type||'none').toLowerCase();\n  ob={\n    has_obligation: o.has_obligation===true,\n    type: ['tax','bill','legal','insurance','appointment','delivery','other','none'].includes(t)?t:'none',\n    due_date: /^\\d{4}-\\d{2}-\\d{2}$/.test(String(o.due_date||''))?String(o.due_date):'',\n    due_time: /^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(o.due_time||''))?String(o.due_time):'',\n    amount: String(o.amount||'').replace(/[^0-9.]/g,''),\n    counterparty: String(o.counterparty||'').slice(0,120),\n    action: String(o.action||'').slice(0,160),\n    confidence: isNaN(parseFloat(o.confidence))?0:parseFloat(o.confidence)\n  };\n  if(ob.due_date && ob.due_date < src._anchor_date){ ob.due_date=''; ob.confidence=Math.min(ob.confidence,0.3); }\n  if(ob.due_date===''){ ob.due_time=''; }\n}catch(e){ ob=null; qwen_ok=false; }\nconst nano_on = $('Read kill switch (Postgres)').first().json.nano_enabled === true;\nreturn { json: { row_id: src.id, message_id: src.message_id, sender: src.sender, received_at: src.received_at, row_status: src.status, layer1_reason: src.layer1_reason||'', body_clean: src._body_clean, anchor_date: src._anchor_date, anchor_weekday: (new Date(src.received_at||Date.now())).toLocaleDateString('en-US',{weekday:'long',timeZone:'America/Los_Angeles'}), qwen_ob: ob, qwen_ok, nano_on } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        300
+      ],
+      "id": "00000000-0000-4000-8000-ae1c6700a8d2",
+      "name": "Validate local LLM JSON"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-9919584761a0",
+              "leftValue": "={{ $json.nano_on }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        300
+      ],
+      "id": "00000000-0000-4000-8000-4e8db122a75d",
+      "name": "Cloud audit enabled?"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d=$json;\nconst filterDesc = d.row_status==='otp_dropped' ? ('dropped as OTP ('+d.layer1_reason+')') : (d.layer1_reason.startsWith('noise:') ? ('labeled noise ('+d.layer1_reason+')') : ('kept ('+(d.layer1_reason||'no label')+')'));\nconst qwenDesc = d.qwen_ob===null ? (d.qwen_ok ? 'extraction returned nothing' : 'extraction FAILED (parse error)') : JSON.stringify(d.qwen_ob);\nconst sys=\"You are an AUDITOR, not an extractor. You receive the raw text of an SMS, plus two PRIOR DECISIONS to check: a filter decision (kept or noise or otp) and, if present, an extraction result. These prior decisions may be WRONG. Do not treat them as correct answers. Your job is to catch errors that would cause an important message or deadline to be missed. Bias strongly to RECALL: if there is any plausible obligation, deadline, or action Operator must take, flag it even if the prior decisions did not. Report STRICT JSON only: {\\\"agrees\\\": boolean, \\\"missed_obligation\\\": {\\\"has_obligation\\\": true, \\\"type\\\": \\\"tax|bill|legal|insurance|appointment|delivery|other\\\", \\\"due_date\\\": \\\"YYYY-MM-DD or empty\\\", \\\"due_time\\\": \\\"HH:MM or empty\\\", \\\"amount\\\": \\\"plain number or empty\\\", \\\"counterparty\\\": \\\"...\\\", \\\"action\\\": \\\"...\\\"} or null, \\\"field_corrections\\\": {\\\"due_date\\\": \\\"...\\\", \\\"due_time\\\": \\\"...\\\", \\\"type\\\": \\\"...\\\"} or null, \\\"reasoning\\\": \\\"one sentence\\\"}. Never rewrite a correct extraction; only flag genuine errors or omissions. An OTP code alone is not an obligation. A commercial offer's expiry is not an obligation. Resolve relative dates against the anchor date given.\";\nconst user='ANCHOR DATE: '+d.anchor_weekday+' '+d.anchor_date+' (America/Los_Angeles)\\nSMS SENDER: '+d.sender+'\\nRAW SMS TEXT:\\n'+d.body_clean+'\\n\\nPRIOR DECISION 1 (filter): '+filterDesc+'\\nPRIOR DECISION 2 (extraction): '+qwenDesc;\nreturn { json: { ...d, _nano_body: JSON.stringify({ model:'gpt-5.4-nano', response_format:{type:'json_object'}, messages:[{role:'system',content:sys},{role:'user',content:user}] }) } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1880,
+        440
+      ],
+      "id": "00000000-0000-4000-8000-96f79e1e0e74",
+      "name": "Build audit request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json._nano_body }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2080,
+        440
+      ],
+      "id": "00000000-0000-4000-8000-123f9697da26",
+      "name": "CLOUD LLM – GPT-5.4 nano audit",
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "OpenAI API (placeholder)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d=$('Build audit request').itemMatching($itemIndex).json;\nlet audit=null, audit_status='nano_unavailable';\ntry{\n  const raw=$json.choices && $json.choices[0] && $json.choices[0].message ? $json.choices[0].message.content : null;\n  if(raw){ const a=JSON.parse(raw);\n    audit={ agrees: a.agrees===true, missed_obligation: a.missed_obligation||null, field_corrections: a.field_corrections||null, reasoning: String(a.reasoning||'').slice(0,300) };\n    audit_status = audit.agrees ? 'agree' : (audit.missed_obligation ? 'disagree:obligation' : (audit.field_corrections ? 'disagree:fields' : 'agree'));\n  }\n}catch(e){ audit=null; audit_status='nano_unavailable'; }\nreturn { json: { ...d, nano_audit: audit, audit_status } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2280,
+        440
+      ],
+      "id": "00000000-0000-4000-8000-209e7f8a5815",
+      "name": "Parse auditor verdict"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d=$json;\n// v1.6.2: emit TYPED fields, no SQL string built here. Update Row is parameterized ($1..$5).\n// MERGE (spec #6, Qwen-primary): qwen fields display; nano preserved in JSONB. Recall-biased:\n// nano-found obligation on a negative row PROMOTES it. Never drop on disagreement.\nlet finalOb = d.qwen_ob;\nlet finalStatus = 'processed';\nconst audit = d.nano_audit===undefined?null:d.nano_audit;\nconst auditStatus = d.audit_status || 'disabled';\nif(audit && audit.missed_obligation && (!d.qwen_ob || d.qwen_ob.has_obligation!==true)){\n  const m=audit.missed_obligation;\n  finalOb={ has_obligation:true, type:['tax','bill','legal','insurance','appointment','delivery','other'].includes(String(m.type||'').toLowerCase())?String(m.type).toLowerCase():'other', due_date:/^\\d{4}-\\d{2}-\\d{2}$/.test(String(m.due_date||''))?String(m.due_date):'', due_time:/^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(m.due_time||''))?String(m.due_time):'', amount:String(m.amount||'').replace(/[^0-9.]/g,''), counterparty:String(m.counterparty||'').slice(0,120), action:String(m.action||'').slice(0,160), confidence:0.5, _source:'nano_recall' };\n}\nif(finalOb && finalOb.has_obligation===false){ finalOb=null; }\nif(!d.qwen_ok && !finalOb){ finalStatus='error'; }\nconst nanoJson = audit===null ? (auditStatus==='disabled' ? null : JSON.stringify({status:auditStatus})) : JSON.stringify({status:auditStatus, ...audit, qwen_original: d.qwen_ob});\nconst keepStatus = d.row_status==='otp_dropped' ? 'otp_dropped' : finalStatus;\n// mark_nano true => set nano_audited_at=now() ; false => leave column untouched\nconst markNano = !(auditStatus==='disabled' || auditStatus==='nano_unavailable');\nreturn { json: {\n  message_id: d.message_id,\n  p_status: keepStatus,\n  p_ob: finalOb===null ? null : JSON.stringify(finalOb),\n  p_nano: nanoJson===null ? null : nanoJson,\n  p_mark_nano: markNano,\n  p_id: parseInt(d.row_id)\n} };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2520,
+        300
+      ],
+      "id": "00000000-0000-4000-8000-5b585d8e704d",
+      "name": "Merge – never drop"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE p12_sms_inbox SET status=$1, processed_at=now(), obligation_json=$3::jsonb, nano_audit_json=$4::jsonb, nano_audited_at = CASE WHEN $5 THEN now() ELSE nano_audited_at END WHERE id=$2;",
+        "options": {
+          "queryReplacement": "={{ $json.p_status }},{{ $json.p_id }},{{ $json.p_ob }},{{ $json.p_nano }},{{ $json.p_mark_nano }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        2720,
+        300
+      ],
+      "id": "00000000-0000-4000-8000-b63c07c61c0e",
+      "name": "Write result (param. SQL)",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_TEST_CREDENTIAL",
+          "name": "Postgres (placeholder)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Trigger – every 10 minutes": {
+      "main": [
+        [
+          {
+            "node": "Read kill switch (Postgres)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read kill switch (Postgres)": {
+      "main": [
+        [
+          {
+            "node": "System enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "System enabled?": {
+      "main": [
+        [
+          {
+            "node": "Fetch new SMS (Postgres)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Purge drop log > 30 d",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch new SMS (Postgres)": {
+      "main": [
+        [
+          {
+            "node": "Build date-anchored prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Purge drop log > 30 d": {
+      "main": [
+        [
+          {
+            "node": "Flag stale rows > 30 d",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flag stale rows > 30 d": {
+      "main": [
+        [
+          {
+            "node": "Erase old SMS text 7/30 d",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Erase old SMS text 7/30 d": {
+      "main": [
+        [
+          {
+            "node": "Erase OTP text ≤ 48 h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build date-anchored prompt": {
+      "main": [
+        [
+          {
+            "node": "LOCAL LLM – Qwen 2.5 on Ollama",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LOCAL LLM – Qwen 2.5 on Ollama": {
+      "main": [
+        [
+          {
+            "node": "Drop token context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drop token context": {
+      "main": [
+        [
+          {
+            "node": "Validate local LLM JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate local LLM JSON": {
+      "main": [
+        [
+          {
+            "node": "Cloud audit enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cloud audit enabled?": {
+      "main": [
+        [
+          {
+            "node": "Build audit request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge – never drop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build audit request": {
+      "main": [
+        [
+          {
+            "node": "CLOUD LLM – GPT-5.4 nano audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CLOUD LLM – GPT-5.4 nano audit": {
+      "main": [
+        [
+          {
+            "node": "Parse auditor verdict",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse auditor verdict": {
+      "main": [
+        [
+          {
+            "node": "Merge – never drop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge – never drop": {
+      "main": [
+        [
+          {
+            "node": "Write result (param. SQL)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}
