@@ -35,13 +35,18 @@ MOCKED_HOSTS="sheets.googleapis.com oauth2.googleapis.com www.googleapis.com api
 PG_BIN="${PG_BIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)}"
 PG_USER="$(id -un)"; [ "$(id -u)" -eq 0 ] && PG_USER=postgres
 pg() { if [ "$(id -u)" -eq 0 ]; then runuser -u postgres -- "$@"; else "$@"; fi; }
+# PostgreSQL data and socket live in their own folder. As root the server runs as "postgres", which
+# may not be able to enter the run folder (on GitHub runners it sits under /home/runner, mode 750),
+# so that folder is created under /tmp; PGROOT overrides it.
+PGROOT="${PGROOT:-$RUN/pgroot}"
 
 cleanup() {
   set +e
   [ "${STAY_UP:-0}" = "1" ] && { echo "== STAY_UP=1: services left running; run folder $RUN"; return; }
   [ -n "${N8N_PID:-}" ] && kill "$N8N_PID" 2>/dev/null
   [ -n "${MOCK_PID:-}" ] && $SUDO kill "$MOCK_PID" 2>/dev/null
-  [ -d "$RUN/pg" ] && pg "$PG_BIN/pg_ctl" -D "$RUN/pg" -m fast stop >/dev/null 2>&1
+  [ -d "$PGROOT/pg" ] && pg "$PG_BIN/pg_ctl" -D "$PGROOT/pg" -m fast stop >/dev/null 2>&1
+  case "$PGROOT" in /tmp/p12-pg.*) rm -rf "$PGROOT";; esac
   [ "$IN_NETNS" = "1" ] || $SUDO sed -i '/p12-demo-mock$/d' /etc/hosts
 }
 trap cleanup EXIT
@@ -94,9 +99,10 @@ fi
 if [[ " $DEMOS " == *" c "* || " $DEMOS " == *" d "* ]]; then
   echo "== throwaway PostgreSQL on 127.0.0.1:5433"
   [ -x "$PG_BIN/initdb" ] || { echo "PostgreSQL binaries not found (set PG_BIN)"; exit 1; }
-  mkdir -p "$RUN/pg" "$RUN/pgsock"; [ "$(id -u)" -eq 0 ] && chown postgres "$RUN/pg" "$RUN/pgsock"
-  pg "$PG_BIN/initdb" -D "$RUN/pg" -U "$PG_USER" --auth=trust >/dev/null
-  pg "$PG_BIN/pg_ctl" -D "$RUN/pg" -o "-p 5433 -k $RUN/pgsock -c listen_addresses=127.0.0.1" -l "$RUN/pgsock/pg.log" start >/dev/null
+  if [ "$(id -u)" -eq 0 ] && ! runuser -u postgres -- test -x "$RUN"; then PGROOT="$(mktemp -d /tmp/p12-pg.XXXX)"; fi
+  mkdir -p "$PGROOT/pg" "$PGROOT/pgsock"; [ "$(id -u)" -eq 0 ] && chown postgres "$PGROOT" "$PGROOT/pg" "$PGROOT/pgsock"
+  pg "$PG_BIN/initdb" -D "$PGROOT/pg" -U "$PG_USER" --auth=trust >/dev/null || { echo "initdb failed in $PGROOT/pg"; exit 1; }
+  pg "$PG_BIN/pg_ctl" -D "$PGROOT/pg" -o "-p 5433 -k $PGROOT/pgsock -c listen_addresses=127.0.0.1" -l "$PGROOT/pgsock/pg.log" start >/dev/null || { echo "PostgreSQL did not start; log:"; tail -20 "$PGROOT/pgsock/pg.log"; exit 1; }
   for i in $(seq 1 30); do pg "$PG_BIN/pg_isready" -h 127.0.0.1 -p 5433 >/dev/null 2>&1 && break; sleep 1; done
   pg "$PG_BIN/psql" -h 127.0.0.1 -p 5433 -U "$PG_USER" -d postgres -qc "CREATE ROLE p12demo LOGIN PASSWORD 'demo-only'" -c "CREATE DATABASE p12demo OWNER p12demo"
   PGPASSWORD=demo-only "$PG_BIN/psql" -h 127.0.0.1 -p 5433 -U p12demo -d p12demo -q -v ON_ERROR_STOP=1 -f "$REPO/demo/fixtures/schema.sql"
