@@ -1,7 +1,7 @@
 name: ci
 
 # Actions are pinned to commit SHAs (resolved 2026-12-04 from the tags in the comments).
-# Not yet executed on GitHub: the first run happens after the repository is created.
+# Verified portfolio CI evidence is linked in README.md.
 
 on:
   push:

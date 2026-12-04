@@ -56,7 +56,7 @@ const ALLOW = [
   { check: 'P-6', file: /^tests\/run_code_node_tests\.js$/, value: /^(4111111111111111|98765432100|1234567890)$/ }, // standard test card number and synthetic digit runs for the masking tests
   { check: 'P-6', file: /^demo\/(fixtures\/documents\.json|scripts\/run_demo_d\.js|results\/(first-run\/)?demo_d_[a-z0-9_]+\.(json|md))$/, value: /^(1234567890|9876543210)$/ }, // synthetic account numbers for the Bridge Sender G5 mask cases (D-42, D-45..D-47)
   { check: 'P-6', file: /^demo\/scripts\/prepare_demo\.js$/, value: /^315360000(000)?$/ }, // ten-year expiry of a dummy OAuth token (seconds, milliseconds)
-  { check: 'P-6', file: /^README\.md$/, value: /^47282652656$/ }, // GitHub Actions run id of the v0.8.1 CI run
+  { check: 'P-6', file: /^README\.md$/, value: /^47436698624$/ }, // Public GitHub Actions run id of the v0.9.5 CI run
 ];
 
 function selfTest() {
