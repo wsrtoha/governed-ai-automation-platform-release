@@ -20,7 +20,7 @@
 | Document Sensitivity Classifier | Qwen 2.5 7B (local) | Title, description, sender candidates, obligation fields |
 | Document Sensitivity Classifier | gpt-5.4-nano | Correspondent-name matching, only for confident financial or routine letters with no sensitive keyword (egress class `full`), only when no local layer (alias, exact, fuzzy, containment) matched the sender and the document has no correspondent yet; the known list holds only correspondents that have such a letter |
 | SMS Processor | Qwen 2.5 7B (local) | Obligation extraction from SMS, date-anchored prompt, temperature 0 |
-| SMS Processor | gpt-5.4-nano (optional flag) | Recall audit: receives the raw SMS text, the sender and the local decisions labelled as possibly wrong; can promote a missed obligation, never drops one |
+| SMS Processor | gpt-5.4-nano (optional flag) | Recall audit: receives the raw SMS text, the sender and the local decisions labeled as possibly wrong; can promote a missed obligation, never drops one |
 
 ## What each cloud call can see
 

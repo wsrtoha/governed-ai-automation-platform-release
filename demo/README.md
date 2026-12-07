@@ -68,7 +68,7 @@ What the run proves:
 ## Results: PASS, FINDING, FAIL
 
 - **PASS:** the expectation was met.
-- **FINDING:** the expectation describes correct behaviour, and the **production logic did not meet it**. That is a defect in the system under test, reported for a production fix. The export stays identical to production.
+- **FINDING:** the expectation describes correct behavior, and the **production logic did not meet it**. That is a defect in the system under test, reported for a production fix. The export stays identical to production.
 - **FAIL:** the demonstration itself is broken. A run with any FAIL exits non-zero.
 - **LIMITATION** steps assert a known, documented limit, for example that a hash chain without an external anchor cannot detect a full rewrite (A-10), or that the Bridge Reader creates tasks at least once, so a failed status update leads to a second task (D-33).
 

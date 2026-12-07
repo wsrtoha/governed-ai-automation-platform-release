@@ -74,7 +74,7 @@ Common conventions:
   - A **deterministic keyword short-circuit** decides the sensitive classes (medical, legal, immigration and similar). In that path, the code comments state that the class is decided deterministically and the LLM is used only to extract the title and correspondent.
   - Title and correspondent extraction runs on the **local LLM** (Ollama, Qwen 2.5 7B), so document text does not leave the host.
   - Every document gets an **egress class**: `full` only for a confident FINANCIAL or ROUTINE letter with no medical or legal keyword hit; `generic` for everything else (medical, legal, keyword lock, ambiguous or low confidence, invalid category, model failure). It is stored per document in a local table.
-  - A cloud model (`gpt-5.4-nano`) is called only to match a correspondent name, only for `full` letters, and only when the sender was extracted, no local layer matched it and the document has no correspondent yet. It receives a one-sentence description written by the local model, 1–3 candidate sender names and the known list reduced to correspondents with at least one `full` document (if that list cannot be read, it is empty); never the document text or title. Tests DSC-1..DSC-7 capture the exact request and the class rules.
+  - A cloud model (`gpt-5.4-nano`) is called only to match a correspondent name, only for `full` letters, and only when the sender was extracted, no local layer matched it and the document has no correspondent yet. It receives a one-sentence description written by the local model, 1–3 candidate sender names and the known list reduced to correspondents with at least one `full` document (if that list cannot be read, it is empty). It never receives the document text or title. Tests DSC-1..DSC-7 capture the exact request and the class rules.
 - **Fail-safes.** An Ollama error or unparseable output falls to a fail-safe classification, never to "routine". Invalid categories fall back the same way.
 - **Egress.**
   - Obligations are written to a local PostgreSQL queue, gated by the Master Switch and per-correspondent sender rules. A `generic` obligation is queued with the title "Sensitive document - see Paperless #<id>" and no sender; the model's title and sender stay in Paperless.
@@ -115,7 +115,7 @@ Common conventions:
 - **Retention, every run:** message text is erased after 7 days (noise) or 30 days (all others); one-time-code text after its audit or 48 hours at most; drop-log rows are deleted after 30 days; unprocessed rows older than 30 days are flagged, not deleted.
 - **AI usage.**
   - **Local:** Qwen 2.5 7B on Ollama extracts the obligation from a prompt anchored to the SMS received date; the output is validated in code (allowed types, real dates).
-  - **Cloud, optional (flag):** `gpt-5.4-nano` audits the result for **recall**. It receives the **raw SMS text and sender** plus the local decisions, labelled as possibly wrong. This is a deliberate trade-off: SMS text leaves the host when the audit is on, because a missed obligation costs more than the exposure of a short message.
+  - **Cloud, optional (flag):** `gpt-5.4-nano` audits the result for **recall**. It receives the **raw SMS text and sender** plus the local decisions, labeled as possibly wrong. This is a deliberate trade-off: SMS text leaves the host when the audit is on, because a missed obligation costs more than the exposure of a short message.
 - **Merge rule.** The local result stays primary. An obligation found only by the auditor promotes the row (`nano_recall`); disagreement never drops a row. Writes are parameterized.
 - **Maturity.** Production.
 
@@ -151,7 +151,7 @@ Common conventions:
   - Only the operator's account is accepted, and every invalid sender is audited.
   - A callback for a row that is no longer pending is audited as a replay and ignored.
   - With several revisions, the latest pending row wins.
-- **Fixed in v2.5.7 (found by an isolated demo of the sanitized exports, confirmed against production, fixed and live-checked by the operator the same day).** In every version since v2.5.2, the IF nodes "Is Operator?", "Was Row Found?" and "Is Status Pending?" stored their conditions as a bare list instead of the IF v2 object, and n8n evaluates that as always true. Demo B showed a tap from another account approving a request (B-5) and a replayed tap rewriting a decided log row (B-6). Master Switch Control checks the operator only for typed commands, so these handler checks were the only gate for button taps; in practice the buttons appear only in the operator's private chat. v2.5.7 rebuilds the three nodes and makes the row-not-found audit path reachable (B-14). Connections and all other nodes are unchanged.
+- **Fixed in v2.5.7 (found by an isolated demo of the sanitized exports, confirmed against production, fixed and live-checked by the operator the same day).** In every version since v2.5.2, the IF nodes "Is Operator?", "Was Row Found?" and "Is Status Pending?" stored their conditions as a bare list instead of the IF v2 object, and n8n evaluates that as always true. Demo B showed a tap from another account approving a request (B-5) and a replayed tap rewriting a decided log row (B-6). Master Switch Control checks the operator only for typed commands, so these handler checks were the only gate for button taps. In practice the buttons appear only in the operator's private chat. v2.5.7 rebuilds the three nodes and makes the row-not-found audit path reachable (B-14). Connections and all other nodes are unchanged.
 - **Maturity.** Production.
 
 ### 3.3 Master Switch Control (v4.4, cloud, 29 nodes)
@@ -322,7 +322,7 @@ Common conventions:
 
 - **Purpose.** Turn new Bridge sheet rows (paper-mail obligations) into Google Tasks. Every 2 hours.
 - **Design.** Each `new` row gets one task, created **directly** (no Approval Gate, no Task Sync). Title: type, document title, amount, an OVERDUE flag; notes: sender, due date, `Bridge event <id>, doc <id>.` Legal and tax obligations also get a Telegram push. A failed push marks the row `push_failed:N` and is retried each run without recreating the task; after 6 attempts the row becomes `push_abandoned` and a durable row goes to `_ErrorReports`.
-- **Demonstrated (Demo D):** one task per row, exact task content, no duplicate on rerun, push retry and recovery, the cap and the durable report (D-28..D-32). Limits shown: a failed status update after the task was created leads to a second task on the next run, so delivery is at-least-once (D-33); one hand-edited row with an unparseable date fails the whole run until it is fixed (D-34).
+- **Demonstrated (Demo D):** one task per row, exact task content, no duplicate on rerun, push retry and recovery, the cap and the durable report (D-28..D-32). Limits shown: a failed status update after the task was created leads to a second task on the next run, so delivery is at-least-once (D-33). One hand-edited row with an unparseable date fails the whole run until it is fixed (D-34).
 - **Maturity.** Production.
 
 ### 6.4 Bridge Purge (v1.1, cloud, 5 nodes)
