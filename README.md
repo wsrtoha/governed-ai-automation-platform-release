@@ -1,6 +1,27 @@
 # Governed AI Automation Platform (P12)
 
+[![ci](https://github.com/wsrtoha/governed-ai-automation-platform-release/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wsrtoha/governed-ai-automation-platform-release/actions/workflows/ci.yml?query=branch%3Amain)
+
 A personal production AI automation system, designed and operated by one person. Design and early build began in February 2026; the n8n production record starts in late April 2026 and the hash-chained audit log on 2026-05-04. It is **not** a commercial or multi-user deployment. The system has 64 published n8n workflows (49 cloud + 15 self-hosted), counted 2026-12-03 (published inventory, not a count of recently executed or active workflows). This repository holds 24 of them and one prototype demo, sanitized for public review, with the evidence that they do what the docs say.
+
+## Example in action
+
+Demo B runs sanitized copies of the production approval workflows, logic unchanged, in a real, isolated n8n with mocked Telegram and Google Sheets. It needs a disposable Linux machine or a CI runner (see [demo/README.md](demo/README.md)):
+
+```
+DEMOS="b" bash demo/scripts/run_demos_local.sh
+```
+
+Excerpt (rows B-2, B-4, B-5, B-12) from the committed [`demo/results/demo_b_results.md`](demo/results/demo_b_results.md):
+
+| ID | Expectation | Result | Observed |
+|---|---|---|---|
+| B-2 | Operator taps Approve -> callback handler resumes the waiting gate; log approved, message updated, decision audited | PASS | `{"status":"approved","approver":"Operator","telegram":["editMessageText",""],"audit":["approval.granted"]}` |
+| B-4 | No answer within the configured 5 s timeout -> log timed_out, timeout audited (fails closed: no approval) | PASS | `{"status":"timed_out","audit":["approval.config.timeout_override","approval.requested","approval.timeout"]}` |
+| B-5 | Approve tapped by a non-operator account -> refused and audited, request stays pending | PASS | `{"status":"pending","audit":["approval.callback.invalid_signature"]}` |
+| B-12 | LIMITATION: approvals are not re-verified against the payload hash at callback time (hash_verification_result stays not_applicable) | PASS | `{"approved":1,"hash_verification":["not_applicable"]}` |
+
+These rows come from the committed run of the portfolio package on mocked services, not from the live personal system. Full run: 17/17 expectations met, 0 findings, 0 failures.
 
 ## What you can verify here
 
